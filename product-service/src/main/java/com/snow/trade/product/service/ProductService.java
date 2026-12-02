@@ -249,42 +249,37 @@ public class ProductService {
                 p.getType(), p.getStatus(), p.getStock(), p.getTraceable());
     }
 
-    /** 下单锁库存：企业商品扣库存，个人商品置为已售出（等价于一次 CAS）。 */
+    /** 下单锁库存：企业商品原子扣库存，个人商品置为已售出（CAS，防超卖）。 */
     @Transactional
     public void lock(Long id, int qty) {
         Product p = products.findByIdAndDeletedFalse(id).orElseThrow(() -> new BizException(404, "商品不存在"));
         if (p.getStatus() == null || p.getStatus() != 1) {
             throw new BizException(400, "商品不在售");
         }
+        LocalDateTime now = LocalDateTime.now();
         if (p.getType() != null && p.getType() == 1) {
-            if (p.getStock() == null || p.getStock() < qty) {
+            int n = products.deductStock(id, qty, now);
+            if (n == 0) {
                 throw new BizException(400, "库存不足");
             }
-            p.setStock(p.getStock() - qty);
-            if (p.getStock() <= 0) {
-                p.setStatus(4);
-            }
+            products.markSoldOut(id, now);
         } else {
-            p.setStatus(4);
+            int n = products.markSoldOutAny(id, now);
+            if (n == 0) {
+                throw new BizException(400, "商品已被其他买家下单");
+            }
         }
-        p.setUpdatedAt(LocalDateTime.now());
-        products.save(p);
     }
 
     /** 撤销订单/支付失败时释放锁定。 */
     @Transactional
     public void release(Long id, int qty) {
         Product p = products.findById(id).orElseThrow(() -> new BizException(404, "商品不存在"));
+        LocalDateTime now = LocalDateTime.now();
         if (p.getType() != null && p.getType() == 1) {
-            p.setStock((p.getStock() == null ? 0 : p.getStock()) + qty);
-            if (p.getStatus() != null && p.getStatus() == 4) {
-                p.setStatus(1);
-            }
-        } else if (p.getStatus() != null && p.getStatus() == 4) {
-            p.setStatus(1);
+            products.addStock(id, qty, now);
         }
-        p.setUpdatedAt(LocalDateTime.now());
-        products.save(p);
+        products.restoreOnSale(id, now);
     }
 
     private Product own(Long id, Long uid) {

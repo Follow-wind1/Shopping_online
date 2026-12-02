@@ -27,8 +27,12 @@ public class ProductClient {
             ApiResult<Map<String, Object>> resp = client.get().uri("/api/product/internal/{id}", productId)
                     .retrieve().body(new ParameterizedTypeReference<>() {
                     });
-            if (resp == null || resp.getData() == null) {
-                throw new BizException(404, "商品不存在");
+            if (resp == null) {
+                throw new BizException(503, "商品服务无响应");
+            }
+            if (resp.getCode() != 0 || resp.getData() == null) {
+                throw new BizException(resp.getCode() == 0 ? 404 : resp.getCode(),
+                        resp.getMessage() == null ? "商品不存在" : resp.getMessage());
             }
             return resp.getData();
         } catch (BizException e) {
@@ -47,10 +51,19 @@ public class ProductClient {
     }
 
     private void call(String uri, Long productId, int qty) {
+        ApiResult<Void> resp;
         try {
-            client.post().uri(uri, productId, qty).retrieve().body(String.class);
+            resp = client.post().uri(uri, productId, qty).retrieve()
+                    .body(new ParameterizedTypeReference<>() {
+                    });
         } catch (Exception e) {
             throw new BizException(503, "商品服务暂不可用");
+        }
+        if (resp == null) {
+            throw new BizException(503, "商品服务无响应");
+        }
+        if (resp.getCode() != 0) {
+            throw new BizException(resp.getCode(), resp.getMessage() == null ? "商品操作失败" : resp.getMessage());
         }
     }
 
