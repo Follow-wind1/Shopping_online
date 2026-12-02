@@ -153,3 +153,56 @@ FLUSH PRIVILEGES;
 
 连接串写在各服务 `application.yml`，可用环境变量覆盖：`DB_URL`、`DB_USER`、`DB_PASSWORD`、`DB_DRIVER`、`DB_DIALECT`
 （开发期未装 MySQL 时也可改用 H2：把驱动换回 `org.h2.Driver`、方言换回 `org.hibernate.dialect.H2Dialect`）。
+
+## 前端（web/）
+
+Vue 3 + Vite，纯手写样式（无 UI 框架），开发时 `/api` 由 Vite 代理到网关 8080。
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # 产物在 web/dist
+```
+
+页面：首页（搜索/筛选/分页）、商品详情（溯源标识、评价、下单、联系卖家）、登录注册、
+我的订单、订单详情（支付/撤销/发货/确认收货/评价/申请售后/物流轨迹）、卖家中心、发布商品、
+个人中心（资料/改密/地址簿/企业卖家申请）、消息与聊天、售后工作台（客服）、管理台（管理员）。
+
+开发环境下支持 `?demo=用户名:密码` 自动登录，例如
+`http://localhost:5173/?demo=buyer01:123456#/orders`（生产构建不包含该入口）。
+
+## 移动端（mobile/）
+
+Capacitor 7 壳工程，直接加载 `web/dist` 的同一套页面，App ID `com.snow.trade`。
+
+```bat
+scriptsuild-apk.bat                       :: 默认 API 指向 http://10.111.188.97:8080
+scriptsuild-apk.bat http://192.168.1.7:8080
+adb install -r mobilendroidppuild\outputspk\debugpp-debug.apk
+```
+
+说明：
+- 需要 JDK 21（Capacitor 7 的安卓库要求）与本地 Gradle 8.13，脚本里已写死路径；
+- `mobile/android/local.properties` 记录本机 SDK 路径（不入库）；
+- 清单开启了 `usesCleartextTraffic`，允许真机访问局域网内的 http 网关；
+- 手机与电脑需在同一网络（可开热点让电脑连手机），网关 8080 对外，其余端口仅回环。
+
+## 演示账号
+
+| 账号 | 密码 | 角色 |
+| --- | --- | --- |
+| admin | 123456 | 平台管理员（商品审核、企业卖家审核、用户封禁） |
+| kefu | 123456 | 平台客服（售后工作台） |
+| seller01 / seller02 | 123456 | 企业卖家 |
+| buyer01 | 123456 | 普通用户 |
+
+## 里程碑
+
+- M1 后端多模块骨架与网关路由
+- M2 用户服务（注册登录、资料、地址簿、收藏、企业卖家申请与审核）
+- M3 商品服务（上架、审核、搜索、详情、评价、库存锁定）
+- M4 订单与支付（下单锁库存、支付、发货、确认收货、撤销）
+- M5 物流、售后、聊天服务，订单接入 MySQL 与物流回写
+- M6 Web 前端（Vue3 商城 + 管理台）
+- M7 Capacitor 移动端（复用 web 产物，一键出 APK）
