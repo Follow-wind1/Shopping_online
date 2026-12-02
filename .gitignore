@@ -32,7 +32,9 @@ application-local.properties
 secrets/
 
 # ===== 运行期产物 =====
+.data/
 logs/
+scripts/local.env
 .run/
 *.log
 hs_err_pid*

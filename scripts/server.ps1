@@ -5,6 +5,20 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+
+# 读取 scripts\local.env（KEY=VALUE），用于注入数据库口令等本机配置，文件不进仓库
+$localEnv = Join-Path $PSScriptRoot 'local.env'
+if (Test-Path $localEnv) {
+  Get-Content $localEnv -Encoding UTF8 | ForEach-Object {
+    $line = $_.Trim()
+    if ($line -and -not $line.StartsWith('#') -and $line.Contains('=')) {
+      $idx = $line.IndexOf('=')
+      $k = $line.Substring(0, $idx).Trim()
+      $v = $line.Substring($idx + 1).Trim()
+      [Environment]::SetEnvironmentVariable($k, $v, 'Process')
+    }
+  }
+}
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Root      = Split-Path -Parent $ScriptDir
