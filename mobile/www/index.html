@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>二手交易平台 · 壳工程自检</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f5f6f8; color: #1f2329; min-height: 100vh;
+    }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { color: #6b7280; font-size: 13px; margin-bottom: 20px; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px;
+            box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .card h2 { font-size: 14px; margin: 0 0 10px; color: #374151; }
+    .row { display: flex; justify-content: space-between; font-size: 13px;
+           padding: 6px 0; border-bottom: 1px dashed #eceef1; }
+    .row:last-child { border-bottom: 0; }
+    .k { color: #6b7280; }
+    .v { font-weight: 600; word-break: break-all; text-align: right; margin-left: 12px; }
+    .ok { color: #059669; }
+    .btn { width: 100%; padding: 12px; font-size: 15px; border: 0; border-radius: 10px;
+           background: #2563eb; color: #fff; font-weight: 600; }
+    .btn:active { background: #1d4ed8; }
+    #log { font-size: 12px; color: #6b7280; white-space: pre-wrap; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>壳工程自检</h1>
+  <div class="sub">Capacitor · 本地网页 → 安卓 APK</div>
+
+  <div class="card">
+    <h2>运行环境</h2>
+    <div class="row"><span class="k">运行形态</span><span class="v" id="mode">检测中…</span></div>
+    <div class="row"><span class="k">WebView / 内核</span><span class="v" id="ua">—</span></div>
+    <div class="row"><span class="k">屏幕</span><span class="v" id="screen">—</span></div>
+    <div class="row"><span class="k">设备像素比</span><span class="v" id="dpr">—</span></div>
+    <div class="row"><span class="k">网络</span><span class="v" id="net">—</span></div>
+    <div class="row"><span class="k">当前时间</span><span class="v" id="time">—</span></div>
+  </div>
+
+  <div class="card">
+    <h2>交互测试</h2>
+    <button class="btn" id="ping">点我：计数并输出日志</button>
+    <div id="log">点一下上面的按钮，看这里是否有输出。</div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    $('mode').textContent = isNative ? '原生壳（Capacitor）' : '普通浏览器';
+    $('mode').className = 'v ' + (isNative ? 'ok' : '');
+    $('ua').textContent = navigator.userAgent.replace(/^.*(Chrome\/[\d.]+).*$/, '$1') || navigator.userAgent;
+    $('screen').textContent = window.screen.width + ' × ' + window.screen.height;
+    $('dpr').textContent = window.devicePixelRatio;
+    $('net').textContent = navigator.onLine ? '在线' : '离线';
+    $('time').textContent = new Date().toLocaleString('zh-CN');
+
+    let n = 0;
+    const log = (msg) => {
+      $('log').textContent = '[' + new Date().toLocaleTimeString('zh-CN') + '] ' + msg + '\n' + $('log').textContent;
+    };
+    $('ping').addEventListener('click', () => {
+      n += 1;
+      log('点击第 ' + n + ' 次，页面与脚本运行正常');
+      document.body.style.background = '#eef2ff';
+      setTimeout(() => { document.body.style.background = '#f5f6f8'; }, 180);
+    });
+  </script>
+</body>
+</html>

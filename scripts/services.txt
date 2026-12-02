@@ -1,0 +1,17 @@
+# ==========================================================
+#  服务清单：每个服务一行
+#  格式： 服务名|端口|启动方式
+#     jar 方式：  user-service|8081|jar:user-service\build\libs\user-service.jar
+#     dir 方式：  user-service|8081|dir:user-service        （暂未支持，会跳过）
+#  以 # 开头的行会被忽略。后端尚未创建，清单为空属正常。
+# ==========================================================
+
+# ---- 示例（后端模块落地后取消注释，并把文件名改成实际产物）----
+# user-service|8081|jar:user-service\build\libs\user-service.jar
+# product-service|8082|jar:product-service\build\libs\product-service.jar
+# order-service|8083|jar:order-service\build\libs\order-service.jar
+# payment-service|8084|jar:payment-service\build\libs\payment-service.jar
+# logistics-service|8085|jar:logistics-service\build\libs\logistics-service.jar
+# aftersale-service|8086|jar:aftersale-service\build\libs\aftersale-service.jar
+# chat-service|8087|jar:chat-service\build\libs\chat-service.jar
+# gateway|8080|jar:gateway\build\libs\gateway.jar

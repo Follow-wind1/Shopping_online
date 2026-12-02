@@ -1,0 +1,11 @@
+{
+  "appId": "com.snow.trade",
+  "appName": "二手交易平台",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
