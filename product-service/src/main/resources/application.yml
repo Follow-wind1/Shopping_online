@@ -1,0 +1,25 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: product-service
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+trade:
+  jwt:
+    secret: shopping-online-secret-key-for-jwt-2026-please-change
+    expire-minutes: 720
+
+logging:
+  level:
+    root: INFO
+    com.snow.trade: DEBUG
