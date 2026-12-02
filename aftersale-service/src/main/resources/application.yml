@@ -4,9 +4,20 @@ server:
 spring:
   application:
     name: aftersale-service
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/trade_aftersale?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&rewriteBatchedStatements=true}
+    username: ${DB_USER:trade_app}
+    password: ${DB_PASSWORD:Trade@2026}
+    driver-class-name: ${DB_DRIVER:com.mysql.cj.jdbc.Driver}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: ${DB_DIALECT:org.hibernate.dialect.MySQLDialect}
   jackson:
     time-zone: Asia/Shanghai
-    date-format: yyyy-MM-dd HH:mm:ss
 
 management:
   endpoints:
@@ -18,6 +29,8 @@ trade:
   jwt:
     secret: shopping-online-secret-key-for-jwt-2026-please-change
     expire-minutes: 720
+  order-service-url: ${ORDER_SERVICE_URL:http://127.0.0.1:8083}
+  payment-service-url: ${PAYMENT_SERVICE_URL:http://127.0.0.1:8084}
 
 logging:
   level:

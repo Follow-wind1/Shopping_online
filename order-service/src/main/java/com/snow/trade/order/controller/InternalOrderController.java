@@ -29,6 +29,28 @@ public class InternalOrderController {
         return ApiResult.ok(orderService.reviewable(orderId, userId));
     }
 
+    /** 订单简要信息（售后、溯源等内部服务使用）。 */
+    @GetMapping("/{id}/brief")
+    public ApiResult<Map<String, Object>> brief(@PathVariable Long id) {
+        return ApiResult.ok(orderService.brief(id));
+    }
+
+    /** 物流状态回写。 */
+    @PostMapping("/{id}/logistics")
+    public ApiResult<Void> logistics(@PathVariable Long id,
+                                     @RequestParam Integer status,
+                                     @RequestParam(required = false) String location) {
+        orderService.updateLogistics(id, status, location);
+        return ApiResult.ok();
+    }
+
+    /** 售后状态回写：start/restored/refunded/returning。 */
+    @PostMapping("/{id}/aftersale")
+    public ApiResult<Void> aftersale(@PathVariable Long id, @RequestParam String action) {
+        orderService.updateAftersale(id, action);
+        return ApiResult.ok();
+    }
+
     @PostMapping("/{id}/transit")
     public ApiResult<Void> transit(@PathVariable Long id, @RequestParam int to,
                                    @RequestParam(required = false) String note) {

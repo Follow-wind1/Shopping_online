@@ -67,14 +67,16 @@ public final class Dtos {
                             Integer status, String statusName, String addressSnapshot, String remark,
                             String trackingNo, String company, LocalDateTime createdAt, LocalDateTime paidAt,
                             LocalDateTime shippedAt, LocalDateTime finishedAt, LocalDateTime cancelledAt,
-                            List<ItemView> items, PaymentView payment, LogisticsView logistics) {
+                            List<ItemView> items, PaymentView payment, LogisticsView logistics,
+                            Integer logisticsStatus, String currentLocation) {
 
         public static OrderView of(Order o, List<OrderItem> items, Payment payment, LogisticsRecord logistics) {
             return new OrderView(o.getId(), o.getOrderNo(), o.getBuyerId(), o.getSellerId(), o.getTotalAmount(),
                     o.getStatus(), statusName(o.getStatus()), o.getAddressSnapshot(), o.getRemark(), o.getTrackingNo(),
                     o.getCompany(), o.getCreatedAt(), o.getPaidAt(), o.getShippedAt(), o.getFinishedAt(),
                     o.getCancelledAt(), items.stream().map(ItemView::of).toList(),
-                    payment == null ? null : PaymentView.of(payment), LogisticsView.of(logistics));
+                    payment == null ? null : PaymentView.of(payment), LogisticsView.of(logistics),
+                    o.getLogisticsStatus(), o.getCurrentLocation());
         }
 
         public static String statusName(Integer s) {

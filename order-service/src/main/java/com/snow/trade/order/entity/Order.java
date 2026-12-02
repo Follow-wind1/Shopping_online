@@ -64,6 +64,16 @@ public class Order {
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
 
+    /** 物流状态：0 未发货 1 运输中 2 派送中 3 已签收 */
+    @Column(name = "status_before_aftersale")
+    private Integer statusBeforeAftersale;
+
+    @Column(name = "logistics_status", nullable = false)
+    private Integer logisticsStatus = 0;
+
+    @Column(name = "current_location", length = 100)
+    private String currentLocation;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getOrderNo() { return orderNo; }
@@ -94,4 +104,10 @@ public class Order {
     public void setFinishedAt(LocalDateTime finishedAt) { this.finishedAt = finishedAt; }
     public LocalDateTime getCancelledAt() { return cancelledAt; }
     public void setCancelledAt(LocalDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
+    public Integer getStatusBeforeAftersale() { return statusBeforeAftersale; }
+    public void setStatusBeforeAftersale(Integer statusBeforeAftersale) { this.statusBeforeAftersale = statusBeforeAftersale; }
+    public Integer getLogisticsStatus() { return logisticsStatus; }
+    public void setLogisticsStatus(Integer logisticsStatus) { this.logisticsStatus = logisticsStatus; }
+    public String getCurrentLocation() { return currentLocation; }
+    public void setCurrentLocation(String currentLocation) { this.currentLocation = currentLocation; }
 }

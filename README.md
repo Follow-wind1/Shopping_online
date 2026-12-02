@@ -130,3 +130,26 @@ adb reverse tcp:8080 tcp:8080
 - [ ] 后端服务骨架
 - [ ] 前端 Vue 工程
 - [ ] 各业务用例实现
+
+## 数据库初始化（MySQL 8）
+
+五个 schema 按服务划分，服务之间只存逻辑外键：
+
+```sql
+CREATE DATABASE trade_user      DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE trade_product   DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE trade_order     DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE trade_aftersale DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE trade_chat      DEFAULT CHARACTER SET utf8mb4;
+
+CREATE USER 'trade_app'@'localhost' IDENTIFIED BY 'Trade@2026';
+GRANT ALL PRIVILEGES ON trade_user.*      TO 'trade_app'@'localhost';
+GRANT ALL PRIVILEGES ON trade_product.*   TO 'trade_app'@'localhost';
+GRANT ALL PRIVILEGES ON trade_order.*     TO 'trade_app'@'localhost';
+GRANT ALL PRIVILEGES ON trade_aftersale.* TO 'trade_app'@'localhost';
+GRANT ALL PRIVILEGES ON trade_chat.*      TO 'trade_app'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+连接串写在各服务 `application.yml`，可用环境变量覆盖：`DB_URL`、`DB_USER`、`DB_PASSWORD`、`DB_DRIVER`、`DB_DIALECT`
+（开发期未装 MySQL 时也可改用 H2：把驱动换回 `org.h2.Driver`、方言换回 `org.hibernate.dialect.H2Dialect`）。

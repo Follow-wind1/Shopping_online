@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -35,6 +36,9 @@ public class OrderService {
     private final LogisticsRepository logistics;
     private final ProductClient productClient;
     private final PaymentClient paymentClient;
+
+    @org.springframework.beans.factory.annotation.Value("${trade.logistics-service-url:http://127.0.0.1:8085}")
+    private String logisticsUrl;
 
     public OrderService(OrderRepository orders, OrderItemRepository items, PaymentRepository payments,
                         LogisticsRepository logistics, ProductClient productClient, PaymentClient paymentClient) {
@@ -170,7 +174,20 @@ public class OrderService {
         l.setStatus(0);
         l.setUpdatedAt(LocalDateTime.now());
         logistics.save(l);
+        notifyLogistics(orderId, req.company(), req.trackingNo());
         return view(o);
+    }
+
+    /** 通知物流服务建单（失败不影响发货本身）。 */
+    private void notifyLogistics(Long orderId, String company, String trackingNo) {
+        try {
+            org.springframework.web.reactive.function.client.WebClient.create(logisticsUrl).post()
+                    .uri("/api/logistics/internal/collect")
+                    .bodyValue(Map.of("orderId", orderId, "company", company, "trackingNo", trackingNo))
+                    .retrieve().toBodilessEntity().block();
+        } catch (Exception ignored) {
+            // 物流服务未启动时忽略，买家侧仍能看到订单上的快递单号
+        }
     }
 
     /** UC-15 确认收货：买家确认后订单完成。 */
@@ -213,6 +230,49 @@ public class OrderService {
     }
 
     /** 供商品服务调用：判断订单能否作为溯源凭证。 */
+
+    /** 供售后/溯源服务读取的简要信息。 */
+    public Map<String, Object> brief(Long orderId) {
+        Order o = orders.findById(orderId).orElseThrow(() -> new BizException(404, "订单不存在"));
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", o.getId());
+        m.put("orderNo", o.getOrderNo());
+        m.put("buyerId", o.getBuyerId());
+        m.put("sellerId", o.getSellerId());
+        m.put("totalAmount", o.getTotalAmount());
+        m.put("status", o.getStatus());
+        List<OrderItem> rows = items.findByOrderId(orderId);
+        m.put("productType", rows.isEmpty() ? null : rows.get(0).getProductType());
+        return m;
+    }
+
+    @Transactional
+    public void updateLogistics(Long orderId, Integer status, String location) {
+        Order o = orders.findById(orderId).orElseThrow(() -> new BizException(404, "订单不存在"));
+        o.setLogisticsStatus(status == null ? o.getLogisticsStatus() : status);
+        if (location != null && !location.isBlank()) {
+            o.setCurrentLocation(location);
+        }
+        orders.save(o);
+    }
+
+    @Transactional
+    public void updateAftersale(Long orderId, String action) {
+        Order o = orders.findById(orderId).orElseThrow(() -> new BizException(404, "订单不存在"));
+        switch (action) {
+            case "start", "returning" -> {
+                if (o.getStatus() != 5) {
+                    o.setStatusBeforeAftersale(o.getStatus());
+                }
+                o.setStatus(5);
+            }
+            case "restored" -> o.setStatus(o.getStatusBeforeAftersale() == null ? 1 : o.getStatusBeforeAftersale());
+            case "refunded" -> o.setStatus(6);
+            default -> throw new BizException(400, "未知的售后动作");
+        }
+        orders.save(o);
+    }
+
     public Map<String, Object> traceCheck(Long orderId, Long userId) {
         Order o = orders.findById(orderId).orElse(null);
         if (o == null) {
