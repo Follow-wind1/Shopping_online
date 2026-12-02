@@ -6,7 +6,6 @@ spring:
     name: payment-service
   jackson:
     time-zone: Asia/Shanghai
-    date-format: yyyy-MM-dd HH:mm:ss
 
 management:
   endpoints:
@@ -18,8 +17,3 @@ trade:
   jwt:
     secret: shopping-online-secret-key-for-jwt-2026-please-change
     expire-minutes: 720
-
-logging:
-  level:
-    root: INFO
-    com.snow.trade: DEBUG

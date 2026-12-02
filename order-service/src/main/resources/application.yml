@@ -4,9 +4,20 @@ server:
 spring:
   application:
     name: order-service
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./.data/order-service;MODE=MySQL;AUTO_SERVER=TRUE;DATABASE_TO_LOWER=TRUE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+    driver-class-name: ${DB_DRIVER:org.h2.Driver}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: ${DB_DIALECT:org.hibernate.dialect.H2Dialect}
   jackson:
     time-zone: Asia/Shanghai
-    date-format: yyyy-MM-dd HH:mm:ss
 
 management:
   endpoints:
@@ -18,6 +29,8 @@ trade:
   jwt:
     secret: shopping-online-secret-key-for-jwt-2026-please-change
     expire-minutes: 720
+  product-service-url: ${PRODUCT_SERVICE_URL:http://127.0.0.1:8082}
+  payment-service-url: ${PAYMENT_SERVICE_URL:http://127.0.0.1:8084}
 
 logging:
   level:
