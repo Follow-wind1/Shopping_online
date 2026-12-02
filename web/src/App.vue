@@ -4,9 +4,9 @@
       <div class="wrap between" style="padding: 10px 16px">
         <div class="row">
           <router-link to="/" class="brand">二手交易平台</router-link>
-          <span class="muted" style="font-size: 12px">支持订单溯源的二手交易</span>
+          <span class="muted sub-title" style="font-size: 12px">支持订单溯源的二手交易</span>
         </div>
-        <nav class="row" style="gap: 14px">
+        <nav class="row nav" style="gap: 14px">
           <router-link to="/">首页</router-link>
           <router-link v-if="state.user" to="/orders">我的订单</router-link>
           <router-link v-if="state.user" to="/seller">卖家中心</router-link>

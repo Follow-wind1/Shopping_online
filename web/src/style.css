@@ -56,3 +56,26 @@ th { color: var(--muted); font-weight: 500; }
 .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .tabs button { border: none; background: none; padding: 10px 14px; border-bottom: 2px solid transparent; border-radius: 0; }
 .tabs button.active { color: var(--brand); border-bottom-color: var(--brand); }
+
+/* ---------- 窄屏（手机 / App WebView）适配 ---------- */
+@media (max-width: 760px) {
+  .wrap { padding: 12px; }
+  .topbar .between { flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .topbar .brand { font-size: 15px; white-space: nowrap; }
+  .topbar .sub-title { display: none; }
+  .topbar .nav {
+    gap: 12px !important;
+    overflow-x: auto;
+    flex: 1;
+    justify-content: flex-end;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .topbar .nav::-webkit-scrollbar { display: none; }
+  .topbar .nav a, .topbar .nav button { font-size: 13px; padding: 6px 8px; }
+  .grid { grid-template-columns: 1fr !important; }
+  .card { padding: 12px; overflow-x: auto; }
+  .card > table { min-width: 620px; }
+  h2 { font-size: 18px; }
+}
