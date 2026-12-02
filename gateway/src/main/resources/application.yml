@@ -15,6 +15,15 @@ spring:
           uri: http://localhost:8082
           predicates:
             - Path=/api/product/**
+        # 管理端接口按属主服务转发：商品审核归商品服务，其余管理接口归用户服务
+        - id: product-admin
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/admin/product/**
+        - id: user-admin
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/admin/**
         - id: order-service
           uri: http://localhost:8083
           predicates:

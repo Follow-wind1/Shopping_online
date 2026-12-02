@@ -63,3 +63,6 @@ UMLpic/
 UMLpic2/
 docs/需求文档*
 docs/设计规格说明书*
+
+# 前端构建产物（源码入库，产物不入库）
+web/dist/
