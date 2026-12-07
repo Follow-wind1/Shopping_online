@@ -21,7 +21,9 @@ public final class Dtos {
             @Min(value = 1, message = "成色取值 1-4") @Max(value = 4, message = "成色取值 1-4") Integer itemCondition,
             @NotNull(message = "商品类型不能为空") @Min(0) @Max(1) Integer type,
             @Min(value = 1, message = "库存至少为 1") Integer stock,
-            @Size(max = 255) String coverUrl,
+            List<String> images,
+            String videoUrl,
+            List<String> tags,
             Long traceableOrderId) {
     }
 
@@ -32,7 +34,9 @@ public final class Dtos {
             @NotNull @DecimalMin(value = "0.01", message = "价格必须大于 0") BigDecimal price,
             @Min(1) @Max(4) Integer itemCondition,
             @Min(value = 1, message = "库存至少为 1") Integer stock,
-            @Size(max = 255) String coverUrl) {
+            List<String> images,
+            String videoUrl,
+            List<String> tags) {
     }
 
     public record AuditReq(boolean approve, @Size(max = 200) String reason) {
@@ -47,15 +51,40 @@ public final class Dtos {
 
     public record ProductView(
             Long id, Long sellerId, String title, String category, BigDecimal price,
-            Integer itemCondition, Integer type, String typeName, Integer status, String statusName,
-            Integer stock, Boolean traceable, String rejectReason, String coverUrl,
-            String description, LocalDateTime createdAt, Long sourceOrderId) {
+            Integer itemCondition, String conditionName, Integer type, String typeName,
+            Integer status, String statusName, Integer stock, Boolean traceable, String rejectReason,
+            List<String> images, String videoUrl, List<String> tags, String coverUrl,
+            String description, Integer soldCount, BigDecimal ratingAvg, Integer ratingCount,
+            LocalDateTime createdAt, Long sourceOrderId) {
 
         public static ProductView of(Product p, Long sourceOrderId) {
             return new ProductView(p.getId(), p.getSellerId(), p.getTitle(), p.getCategory(), p.getPrice(),
-                    p.getItemCondition(), p.getType(), p.getType() != null && p.getType() == 1 ? "企业商品" : "个人商品",
+                    p.getItemCondition(), conditionName(p.getItemCondition()),
+                    p.getType(), p.getType() != null && p.getType() == 1 ? "企业商品" : "个人商品",
                     p.getStatus(), statusName(p.getStatus()), p.getStock(), p.getTraceable(), p.getRejectReason(),
-                    p.getCoverUrl(), p.getDescription(), p.getCreatedAt(), sourceOrderId);
+                    split(p.getImages()), p.getVideoUrl(), split(p.getTags()), p.getCoverUrl(),
+                    p.getDescription(), p.getSoldCount(), p.getRatingAvg(), p.getRatingCount(),
+                    p.getCreatedAt(), sourceOrderId);
+        }
+
+        public static List<String> split(String s) {
+            if (s == null || s.isBlank()) {
+                return List.of();
+            }
+            return List.of(s.split(",")).stream().map(String::trim).filter(x -> !x.isEmpty()).toList();
+        }
+
+        public static String conditionName(Integer c) {
+            if (c == null) {
+                return "";
+            }
+            return switch (c) {
+                case 1 -> "全新";
+                case 2 -> "几乎全新";
+                case 3 -> "轻微使用";
+                case 4 -> "明显使用";
+                default -> "";
+            };
         }
 
         public static String statusName(Integer s) {
@@ -87,5 +116,13 @@ public final class Dtos {
 
     public record InternalProduct(Long id, Long sellerId, String title, BigDecimal price, Integer type,
                                   Integer status, Integer stock, Boolean traceable) {
+    }
+
+    /** 可作为溯源凭证的订单。 */
+    public record TraceOrder(Long id, String orderNo, BigDecimal totalAmount, String finishedAt,
+                             String summary, boolean used) {
+    }
+
+    public record UploadResp(String url) {
     }
 }

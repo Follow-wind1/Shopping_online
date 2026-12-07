@@ -7,6 +7,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -33,6 +34,21 @@ public class OrderClient {
             return resp == null ? null : resp.getData();
         } catch (Exception e) {
             throw new BizException(503, "订单服务暂不可用，溯源校验稍后再试");
+        }
+    }
+
+    /** 当前用户可作为溯源凭证的订单（已完成、买的是企业商品）。 */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> traceable(Long userId) {
+        try {
+            ApiResult<List<Map<String, Object>>> resp = restClient.get()
+                    .uri("/api/order/internal/traceable?userId={u}", userId)
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<>() {
+                    });
+            return resp == null || resp.getData() == null ? List.of() : resp.getData();
+        } catch (Exception e) {
+            throw new BizException(503, "订单服务暂不可用，溯源订单稍后再试");
         }
     }
 

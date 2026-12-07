@@ -29,6 +29,12 @@ public class InternalProductController {
         return ApiResult.ok();
     }
 
+    @PostMapping("/{id}/sold")
+    public ApiResult<Void> sold(@PathVariable Long id, @RequestParam(defaultValue = "1") int qty) {
+        productService.addSold(id, qty);
+        return ApiResult.ok();
+    }
+
     @PostMapping("/{id}/release")
     public ApiResult<Void> release(@PathVariable Long id, @RequestParam(defaultValue = "1") int qty) {
         productService.release(id, qty);

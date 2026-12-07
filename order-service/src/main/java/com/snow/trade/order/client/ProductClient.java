@@ -50,6 +50,17 @@ public class ProductClient {
         call("/api/product/internal/{id}/release?qty={qty}", productId, qty);
     }
 
+    /** 支付成功后累计商品销量（失败不影响主流程）。 */
+    public void addSold(Long productId, int qty) {
+        try {
+            client.post().uri("/api/product/internal/{id}/sold?qty={qty}", productId, qty)
+                    .retrieve().body(new ParameterizedTypeReference<ApiResult<Void>>() {
+                    });
+        } catch (Exception ignore) {
+            // 销量统计失败不应影响支付结果
+        }
+    }
+
     private void call(String uri, Long productId, int qty) {
         ApiResult<Void> resp;
         try {
@@ -65,6 +76,34 @@ public class ProductClient {
         if (resp.getCode() != 0) {
             throw new BizException(resp.getCode(), resp.getMessage() == null ? "商品操作失败" : resp.getMessage());
         }
+    }
+
+    /** 批量取商品首图，用于订单列表缩略图；失败时返回空表，不影响下单流程。 */
+    public Map<Long, String> covers(java.util.List<com.snow.trade.order.entity.OrderItem> rows) {
+        Map<Long, String> map = new java.util.HashMap<>();
+        if (rows == null || rows.isEmpty()) {
+            return map;
+        }
+        String ids = rows.stream().map(r -> String.valueOf(r.getProductId())).distinct()
+                .reduce((a, b) -> a + "," + b).orElse("");
+        try {
+            ApiResult<java.util.List<Map<String, Object>>> resp = client.get()
+                    .uri("/api/product/by-ids?ids=" + ids)
+                    .retrieve().body(new ParameterizedTypeReference<>() {
+                    });
+            if (resp != null && resp.getCode() == 0 && resp.getData() != null) {
+                for (Map<String, Object> p : resp.getData()) {
+                    Object id = p.get("id");
+                    Object cover = p.get("coverUrl");
+                    if (id != null && cover != null) {
+                        map.put(Long.valueOf(String.valueOf(id)), String.valueOf(cover));
+                    }
+                }
+            }
+        } catch (Exception ignore) {
+            // 封面只影响展示
+        }
+        return map;
     }
 
     public static BigDecimal price(Map<String, Object> p) {

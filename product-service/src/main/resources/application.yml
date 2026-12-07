@@ -17,6 +17,10 @@ spring:
     properties:
       hibernate:
         dialect: ${DB_DIALECT:org.hibernate.dialect.MySQLDialect}
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 200MB
   jackson:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
@@ -32,6 +36,7 @@ trade:
     secret: shopping-online-secret-key-for-jwt-2026-please-change
     expire-minutes: 720
   order-service-url: ${ORDER_SERVICE_URL:http://127.0.0.1:8083}
+  upload-dir: ${UPLOAD_DIR:uploads}
 
 logging:
   level:

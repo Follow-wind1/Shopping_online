@@ -37,7 +37,10 @@ public class JwtGlobalFilter implements GlobalFilter, Ordered {
             "/api/product/list",
             "/api/product/detail",
             "/api/product/reviews",
+            "/api/product/tags",
+            "/api/product/by-ids",
             "/api/product/categories",
+            "/uploads/",
             "/actuator"
     );
 

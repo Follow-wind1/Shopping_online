@@ -16,6 +16,11 @@ spring:
           predicates:
             - Path=/api/product/**
         # 管理端接口按属主服务转发：商品审核归商品服务，其余管理接口归用户服务
+        # 商品图片/视频等静态资源，由商品服务提供
+        - id: product-uploads
+          uri: http://localhost:8082
+          predicates:
+            - Path=/uploads/**
         - id: product-admin
           uri: http://localhost:8082
           predicates:

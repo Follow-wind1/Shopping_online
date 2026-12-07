@@ -12,6 +12,8 @@ import com.snow.trade.order.entity.Payment;
 import com.snow.trade.order.repo.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -122,6 +124,9 @@ public class OrderService {
         o.setStatus(1);
         o.setPaidAt(LocalDateTime.now());
         orders.save(o);
+        for (OrderItem it : items.findByOrderId(o.getId())) {
+            productClient.addSold(it.getProductId(), it.getQuantity() == null ? 1 : it.getQuantity());
+        }
         return view(o);
     }
 
@@ -166,16 +171,23 @@ public class OrderService {
         o.setShippedAt(LocalDateTime.now());
         orders.save(o);
 
-        LogisticsRecord l = logistics.findFirstByOrderIdOrderByIdDesc(orderId).orElseGet(LogisticsRecord::new);
-        l.setOrderId(orderId);
-        l.setCompany(req.company());
-        l.setTrackingNo(req.trackingNo());
-        l.setCurrentLocation("发件地已揽收");
-        l.setStatus(0);
-        l.setUpdatedAt(LocalDateTime.now());
-        logistics.save(l);
-        notifyLogistics(orderId, req.company(), req.trackingNo());
+        // 物流记录由物流服务统一写入（单一写者）。通知必须放在事务提交之后，
+        // 否则订单行锁未释放，物流服务回调更新订单时会与这里互相等待。
+        runAfterCommit(() -> notifyLogistics(orderId, req.company(), req.trackingNo()));
         return view(o);
+    }
+
+    private void runAfterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
     }
 
     /** 通知物流服务建单（失败不影响发货本身）。 */
@@ -210,14 +222,43 @@ public class OrderService {
         return view(o);
     }
 
-    public List<Dtos.OrderView> myPurchases() {
+    public List<Dtos.OrderView> myPurchases(Integer status) {
         Long uid = UserContext.requireUserId();
-        return orders.findByBuyerIdOrderByIdDesc(uid).stream().map(this::view).toList();
+        return orders.findByBuyerIdOrderByIdDesc(uid).stream()
+                .filter(o -> status == null || status.equals(o.getStatus()))
+                .map(this::view).toList();
     }
 
-    public List<Dtos.OrderView> mySales() {
+    public List<Dtos.OrderView> mySales(Integer status) {
         Long uid = UserContext.requireUserId();
-        return orders.findBySellerIdOrderByIdDesc(uid).stream().map(this::view).toList();
+        return orders.findBySellerIdOrderByIdDesc(uid).stream()
+                .filter(o -> status == null || status.equals(o.getStatus()))
+                .map(this::view).toList();
+    }
+
+    /** 可作为溯源凭证的订单：本人已完成的、订单项全部为企业商品的订单。 */
+    public List<Map<String, Object>> traceableOrders(Long userId) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Order o : orders.findByBuyerIdOrderByIdDesc(userId)) {
+            if (o.getStatus() == null || o.getStatus() != 3) {
+                continue;
+            }
+            List<OrderItem> rows = items.findByOrderId(o.getId());
+            boolean allCompany = !rows.isEmpty() && rows.stream()
+                    .allMatch(i -> i.getProductType() != null && i.getProductType() == 1);
+            if (!allCompany) {
+                continue;
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", o.getId());
+            m.put("orderNo", o.getOrderNo());
+            m.put("totalAmount", o.getTotalAmount());
+            m.put("finishedAt", o.getFinishedAt() == null ? "" : o.getFinishedAt().toString().replace('T', ' '));
+            m.put("summary", rows.get(0).getProductName()
+                    + (rows.size() > 1 ? " 等 " + rows.size() + " 件" : ""));
+            out.add(m);
+        }
+        return out;
     }
 
     public Dtos.OrderView detail(Long orderId) {
@@ -326,6 +367,14 @@ public class OrderService {
         List<OrderItem> list = items.findByOrderId(o.getId());
         Payment p = payments.findByOrderIdOrderByIdDesc(o.getId()).stream().findFirst().orElse(null);
         LogisticsRecord l = logistics.findFirstByOrderIdOrderByIdDesc(o.getId()).orElse(null);
-        return Dtos.OrderView.of(o, list == null ? new ArrayList<>() : list, p, l);
+        if (l == null && o.getTrackingNo() != null) {
+            l = new LogisticsRecord();
+            l.setOrderId(o.getId());
+            l.setCompany(o.getCompany());
+            l.setTrackingNo(o.getTrackingNo());
+            l.setStatus(o.getLogisticsStatus() == null ? 0 : o.getLogisticsStatus());
+            l.setCurrentLocation(o.getCurrentLocation());
+        }
+        return Dtos.OrderView.of(o, list == null ? new ArrayList<>() : list, p, l, productClient.covers(list));
     }
 }

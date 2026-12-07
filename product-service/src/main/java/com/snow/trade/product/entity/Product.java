@@ -7,12 +7,14 @@ import java.time.LocalDateTime;
 
 /**
  * 商品（企业商品 / 个人商品），对应需求文档表 2-7-4。
+ * 图片与视频以 URL 形式保存，标签以逗号分隔保存，便于按标签快速筛选。
  */
 @Entity
 @Table(name = "products", indexes = {
         @Index(name = "idx_products_seller", columnList = "seller_id,status"),
         @Index(name = "idx_products_search", columnList = "status,category,type"),
-        @Index(name = "idx_products_traceable", columnList = "traceable")
+        @Index(name = "idx_products_traceable", columnList = "traceable"),
+        @Index(name = "idx_products_tags", columnList = "tags")
 })
 public class Product {
 
@@ -56,8 +58,32 @@ public class Product {
     @Column(name = "reject_reason", length = 200)
     private String rejectReason;
 
+    /** 首图（兼容旧字段），等于 images 的第一张 */
     @Column(name = "cover_url", length = 255)
     private String coverUrl;
+
+    /** 商品图片 URL，逗号分隔，最多 9 张 */
+    @Column(length = 2000)
+    private String images;
+
+    /** 商品视频 URL，最多 1 个 */
+    @Column(name = "video_url", length = 255)
+    private String videoUrl;
+
+    /** 商品标签，逗号分隔 */
+    @Column(length = 200)
+    private String tags;
+
+    /** 累计售出件数，用于「按销量」排序 */
+    @Column(name = "sold_count", nullable = false)
+    private Integer soldCount = 0;
+
+    /** 评分均值，用于「按评分」排序 */
+    @Column(name = "rating_avg", nullable = false, precision = 3, scale = 1)
+    private BigDecimal ratingAvg = BigDecimal.ZERO;
+
+    @Column(name = "rating_count", nullable = false)
+    private Integer ratingCount = 0;
 
     @Column(nullable = false)
     private Boolean deleted = Boolean.FALSE;
@@ -94,6 +120,18 @@ public class Product {
     public void setRejectReason(String rejectReason) { this.rejectReason = rejectReason; }
     public String getCoverUrl() { return coverUrl; }
     public void setCoverUrl(String coverUrl) { this.coverUrl = coverUrl; }
+    public String getImages() { return images; }
+    public void setImages(String images) { this.images = images; }
+    public String getVideoUrl() { return videoUrl; }
+    public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
+    public String getTags() { return tags; }
+    public void setTags(String tags) { this.tags = tags; }
+    public Integer getSoldCount() { return soldCount; }
+    public void setSoldCount(Integer soldCount) { this.soldCount = soldCount; }
+    public BigDecimal getRatingAvg() { return ratingAvg; }
+    public void setRatingAvg(BigDecimal ratingAvg) { this.ratingAvg = ratingAvg; }
+    public Integer getRatingCount() { return ratingCount; }
+    public void setRatingCount(Integer ratingCount) { this.ratingCount = ratingCount; }
     public Boolean getDeleted() { return deleted; }
     public void setDeleted(Boolean deleted) { this.deleted = deleted; }
     public LocalDateTime getCreatedAt() { return createdAt; }

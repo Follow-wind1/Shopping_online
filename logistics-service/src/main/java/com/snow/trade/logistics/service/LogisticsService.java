@@ -8,6 +8,8 @@ import com.snow.trade.logistics.repo.TraceRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.time.LocalDateTime;
@@ -46,8 +48,22 @@ public class LogisticsService {
         }
         records.save(rec);
         addTrace(rec, rec.getCurrentLocation(), NODES[0]);
-        notifyOrder(rec, 0);
+        LogisticsRecord done = rec;
+        runAfterCommit(() -> notifyOrder(done, 0));
         return view(rec);
+    }
+
+    private void runAfterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
     }
 
     /** 模拟物流公司推送轨迹，推进节点并回写订单。 */

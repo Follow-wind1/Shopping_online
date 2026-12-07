@@ -13,4 +13,6 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     Optional<Review> findByOrderId(Long orderId);
 
     boolean existsByOrderId(Long orderId);
+
+    List<Review> findByOrderIdIn(List<Long> orderIds);
 }

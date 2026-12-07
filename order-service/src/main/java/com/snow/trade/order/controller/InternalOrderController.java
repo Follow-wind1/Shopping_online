@@ -4,6 +4,7 @@ import com.snow.trade.common.ApiResult;
 import com.snow.trade.order.service.OrderService;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -22,6 +23,11 @@ public class InternalOrderController {
     @GetMapping("/trace-check")
     public ApiResult<Map<String, Object>> traceCheck(@RequestParam Long orderId, @RequestParam Long userId) {
         return ApiResult.ok(orderService.traceCheck(orderId, userId));
+    }
+
+    @GetMapping("/traceable")
+    public ApiResult<List<Map<String, Object>>> traceable(@RequestParam Long userId) {
+        return ApiResult.ok(orderService.traceableOrders(userId));
     }
 
     @GetMapping("/reviewable")

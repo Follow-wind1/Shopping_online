@@ -33,9 +33,10 @@ public final class Dtos {
     public record CancelReq(@Size(max = 100) String reason) {
     }
 
-    public record ItemView(Long productId, String productName, Integer productType, BigDecimal price, Integer quantity) {
-        public static ItemView of(OrderItem i) {
-            return new ItemView(i.getProductId(), i.getProductName(), i.getProductType(), i.getPrice(), i.getQuantity());
+    public record ItemView(Long productId, String productName, Integer productType, BigDecimal price, Integer quantity,
+                           String coverUrl) {
+        public static ItemView of(OrderItem i, String coverUrl) {
+            return new ItemView(i.getProductId(), i.getProductName(), i.getProductType(), i.getPrice(), i.getQuantity(), coverUrl);
         }
     }
 
@@ -70,11 +71,13 @@ public final class Dtos {
                             List<ItemView> items, PaymentView payment, LogisticsView logistics,
                             Integer logisticsStatus, String currentLocation) {
 
-        public static OrderView of(Order o, List<OrderItem> items, Payment payment, LogisticsRecord logistics) {
+        public static OrderView of(Order o, List<OrderItem> items, Payment payment, LogisticsRecord logistics,
+                                   java.util.Map<Long, String> covers) {
             return new OrderView(o.getId(), o.getOrderNo(), o.getBuyerId(), o.getSellerId(), o.getTotalAmount(),
                     o.getStatus(), statusName(o.getStatus()), o.getAddressSnapshot(), o.getRemark(), o.getTrackingNo(),
                     o.getCompany(), o.getCreatedAt(), o.getPaidAt(), o.getShippedAt(), o.getFinishedAt(),
-                    o.getCancelledAt(), items.stream().map(ItemView::of).toList(),
+                    o.getCancelledAt(),
+                    items.stream().map(i -> ItemView.of(i, covers == null ? null : covers.get(i.getProductId()))).toList(),
                     payment == null ? null : PaymentView.of(payment), LogisticsView.of(logistics),
                     o.getLogisticsStatus(), o.getCurrentLocation());
         }

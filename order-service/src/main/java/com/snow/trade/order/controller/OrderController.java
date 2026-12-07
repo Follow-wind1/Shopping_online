@@ -58,12 +58,18 @@ public class OrderController {
     }
 
     @GetMapping("/buyer")
-    public ApiResult<List<Dtos.OrderView>> purchases() {
-        return ApiResult.ok(orderService.myPurchases());
+    public ApiResult<List<Dtos.OrderView>> purchases(@RequestParam(required = false) Integer status) {
+        return ApiResult.ok(orderService.myPurchases(status));
     }
 
     @GetMapping("/seller")
-    public ApiResult<List<Dtos.OrderView>> sales() {
-        return ApiResult.ok(orderService.mySales());
+    public ApiResult<List<Dtos.OrderView>> sales(@RequestParam(required = false) Integer status) {
+        return ApiResult.ok(orderService.mySales(status));
+    }
+
+    /** 上架商品时可选的溯源订单。 */
+    @GetMapping("/traceable")
+    public ApiResult<List<Map<String, Object>>> traceable() {
+        return ApiResult.ok(orderService.traceableOrders(com.snow.trade.common.UserContext.requireUserId()));
     }
 }
