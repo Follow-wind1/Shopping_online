@@ -1,27 +1,32 @@
+<script setup>
+import { computed } from 'vue'
+import { mediaUrl } from '../api'
+
+const props = defineProps({
+  p: { type: Object, required: true }
+})
+
+const cover = computed(() => {
+  const p = props.p
+  const first = p.images && p.images.length ? p.images[0] : p.coverUrl
+  return first ? mediaUrl(first) : ''
+})
+</script>
+
 <template>
-  <router-link :to="'/product/' + p.id" class="card cardlink">
-    <div class="thumb">{{ p.category || '商品' }}</div>
-    <div style="margin-top: 10px">
-      <div class="title">{{ p.title }}</div>
-      <div class="row" style="margin-top: 6px; gap: 6px; flex-wrap: wrap">
-        <span class="price">{{ p.price }}</span>
-        <span class="tag gray">{{ p.type === 1 ? '企业商品' : '个人商品' }}</span>
+  <router-link class="card-prod" :to="'/p/' + p.id">
+    <div class="cover">
+      <img v-if="cover" :src="cover" :alt="p.title" loading="lazy" />
+      <div v-else class="ph">{{ p.category || '商品' }}</div>
+    </div>
+    <div class="body">
+      <div class="t">{{ p.title }}</div>
+      <div class="p">¥{{ Number(p.price).toFixed(2) }}<small> </small></div>
+      <div class="meta">
+        <span class="tag">{{ p.conditionName || '成色未知' }}</span>
+        <span v-if="p.type === 1" class="tag brand">企业</span>
         <span v-if="p.traceable" class="tag trace">已溯源</span>
       </div>
-      <div class="muted" style="margin-top: 6px; font-size: 12px">成色 {{ conditionText }} · 库存 {{ p.stock }}</div>
     </div>
   </router-link>
 </template>
-
-<script setup>
-import { computed } from 'vue'
-const props = defineProps({ p: { type: Object, required: true } })
-const conditions = ['', '全新', '几乎全新', '轻微使用', '明显使用']
-const conditionText = computed(() => conditions[props.p.itemCondition] || '—')
-</script>
-
-<style scoped>
-.cardlink { display: block; transition: box-shadow .15s; }
-.cardlink:hover { box-shadow: 0 6px 18px rgba(31, 36, 48, .08); }
-.title { font-weight: 600; line-height: 1.4; min-height: 40px; }
-</style>

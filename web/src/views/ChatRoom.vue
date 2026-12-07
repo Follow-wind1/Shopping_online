@@ -1,69 +1,76 @@
-<template>
-  <div style="max-width: 760px; margin: 0 auto">
-    <div class="card chatcard">
-      <div class="between" style="border-bottom: 1px solid var(--line); padding-bottom: 10px">
-        <div>
-          <strong>商品 #{{ session.productId || '—' }}</strong>
-          <div class="muted" style="font-size: 12px">与用户 #{{ session.peerId }} 的沟通</div>
-          <router-link v-if="session.productId" :to="'/product/' + session.productId" style="color: var(--brand); font-size: 12px">查看商品</router-link>
-        </div>
-        <button class="ghost" @click="$router.push('/messages')">返回列表</button>
-      </div>
-
-      <div class="messages">
-        <div v-if="!messages.length" class="empty">还没有消息，发送第一条吧</div>
-        <div v-for="m in messages" :key="m.id" class="msg" :class="{ mine: m.mine }">
-          <div class="bubble">{{ m.content }}</div>
-          <div class="muted time">{{ fmt(m.sentAt) }}</div>
-        </div>
-      </div>
-
-      <div class="row sendbar">
-        <input v-model="draft" placeholder="输入消息，回车发送" @keyup.enter="send" />
-        <button class="primary" @click="send">发送</button>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { api } from '../api'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { get, post, toast } from '../api'
+import { state } from '../store'
 
 const route = useRoute()
+const router = useRouter()
+const id = route.params.id
+const session = ref(null)
 const messages = ref([])
-const session = ref({})
-const draft = ref('')
-const fmt = (s) => (s ? String(s).replace('T', ' ').slice(5, 16) : '')
+const text = ref('')
+const box = ref(null)
+
+const myId = computed(() => state.user && state.user.id)
+
+function timeText(s) {
+  if (!s) return ''
+  return String(s).replace('T', ' ').slice(5, 16)
+}
 
 async function load() {
-  const rows = await api.get('/api/chat/sessions')
-  session.value = (rows || []).find((s) => String(s.id) === String(route.params.id)) || {}
-  messages.value = await api.get('/api/chat/sessions/' + route.params.id + '/messages')
+  try {
+    const list = await get('/api/chat/sessions')
+    session.value = (list || []).find(s => String(s.id) === String(id)) || null
+    messages.value = await get(`/api/chat/sessions/${id}/messages`) || []
+    await nextTick()
+    if (box.value) box.value.scrollTop = box.value.scrollHeight
+  } catch (e) {
+    toast(e.message)
+  }
 }
 
 async function send() {
-  if (!draft.value.trim()) return
+  const t = text.value.trim()
+  if (!t) return
+  text.value = ''
   try {
-    await api.post('/api/chat/sessions/' + route.params.id + '/messages', { content: draft.value.trim() })
-    draft.value = ''
-    messages.value = await api.get('/api/chat/sessions/' + route.params.id + '/messages')
+    await post(`/api/chat/sessions/${id}/messages`, { content: t })
+    await load()
   } catch (e) {
-    window.dispatchEvent(new CustomEvent('app-toast', { detail: e.message }))
+    toast(e.message)
   }
 }
 
 onMounted(load)
 </script>
 
-<style scoped>
-.chatcard { display: flex; flex-direction: column; min-height: 520px; }
-.messages { flex: 1; overflow-y: auto; padding: 14px 2px; max-height: 420px; }
-.msg { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 12px; }
-.msg.mine { align-items: flex-end; }
-.bubble { background: #f1f3f8; padding: 9px 12px; border-radius: 10px; max-width: 72%; line-height: 1.5; }
-.msg.mine .bubble { background: #e6efff; }
-.time { font-size: 11px; margin-top: 3px; }
-.sendbar { gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
-</style>
+<template>
+  <div class="topbar">
+    <span class="back" @click="router.back()">‹</span>
+    <span class="title">{{ (session && session.productTitle) || '聊天' }}</span>
+    <span class="spacer"></span>
+    <router-link v-if="session && session.productId" class="act" :to="'/p/' + session.productId">看商品</router-link>
+  </div>
+
+  <div ref="box" style="height:calc(100vh - 118px);overflow-y:auto">
+    <div class="chat-body">
+      <div v-if="!messages.length" class="empty">还没有消息，打个招呼吧</div>
+      <div
+        v-for="m in messages"
+        :key="m.id"
+        class="bubble"
+        :class="{ mine: m.mine || m.senderId === myId }"
+      >
+        {{ m.content }}
+        <span class="time">{{ timeText(m.sentAt) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-input">
+    <input v-model="text" placeholder="说点什么…" @keyup.enter="send" />
+    <button class="btn primary sm" @click="send">发送</button>
+  </div>
+</template>

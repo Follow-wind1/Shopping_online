@@ -2,22 +2,37 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import { state } from './store'
 
 const routes = [
-  { path: '/', name: 'home', component: () => import('./views/Home.vue') },
-  { path: '/login', name: 'login', component: () => import('./views/Login.vue') },
-  { path: '/register', name: 'register', component: () => import('./views/Register.vue') },
-  { path: '/product/:id', name: 'product', component: () => import('./views/ProductDetail.vue') },
-  { path: '/orders', name: 'orders', component: () => import('./views/Orders.vue'), meta: { auth: true } },
-  { path: '/order/:id', name: 'order', component: () => import('./views/OrderDetail.vue'), meta: { auth: true } },
-  { path: '/publish', name: 'publish', component: () => import('./views/Publish.vue'), meta: { auth: true } },
-  { path: '/seller', name: 'seller', component: () => import('./views/Seller.vue'), meta: { auth: true } },
-  { path: '/profile', name: 'profile', component: () => import('./views/Profile.vue'), meta: { auth: true } },
-  { path: '/messages', name: 'messages', component: () => import('./views/Messages.vue'), meta: { auth: true } },
-  { path: '/messages/:id', name: 'chat', component: () => import('./views/ChatRoom.vue'), meta: { auth: true } },
-  { path: '/aftersale', name: 'aftersale', component: () => import('./views/AfterSale.vue'), meta: { auth: true } },
-  { path: '/admin', name: 'admin', component: () => import('./views/Admin.vue'), meta: { auth: true } }
+  { path: '/', redirect: '/buy' },
+  { path: '/buy', component: () => import('./views/Buy.vue'), meta: { tab: 'buy' } },
+  { path: '/sell', component: () => import('./views/Sell.vue'), meta: { tab: 'sell', auth: true } },
+  { path: '/chat', component: () => import('./views/ChatList.vue'), meta: { tab: 'chat', auth: true } },
+  { path: '/me', component: () => import('./views/Me.vue'), meta: { tab: 'me' } },
+
+  { path: '/login', component: () => import('./views/Login.vue') },
+  { path: '/register', component: () => import('./views/Register.vue') },
+
+  { path: '/p/:id', component: () => import('./views/ProductDetail.vue') },
+  { path: '/publish', component: () => import('./views/Publish.vue'), meta: { auth: true } },
+  { path: '/publish/:id', component: () => import('./views/Publish.vue'), meta: { auth: true } },
+
+  { path: '/orders', component: () => import('./views/Orders.vue'), meta: { auth: true } },
+  { path: '/order/:id', component: () => import('./views/OrderDetail.vue'), meta: { auth: true } },
+  { path: '/favorites', component: () => import('./views/Favorites.vue'), meta: { auth: true } },
+
+  { path: '/chat/:id', component: () => import('./views/ChatRoom.vue'), meta: { auth: true } },
+
+  { path: '/profile', component: () => import('./views/Profile.vue'), meta: { auth: true } },
+  { path: '/seller-apply', component: () => import('./views/SellerApply.vue'), meta: { auth: true } },
+  { path: '/aftersale', component: () => import('./views/AfterSale.vue'), meta: { auth: true } },
+  { path: '/admin', component: () => import('./views/Admin.vue'), meta: { auth: true } },
+  { path: '/software', component: () => import('./views/Software.vue') }
 ]
 
-const router = createRouter({ history: createWebHashHistory(), routes, scrollBehavior: () => ({ top: 0 }) })
+const router = createRouter({
+  history: createWebHashHistory(),
+  routes,
+  scrollBehavior: () => ({ top: 0 })
+})
 
 router.beforeEach((to) => {
   if (to.meta.auth && !state.user) {

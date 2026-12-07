@@ -1,141 +1,135 @@
-<template>
-  <div>
-    <h2 style="margin: 0 0 12px">管理台</h2>
-
-    <div class="card">
-      <div class="tabs">
-        <button :class="{ active: tab === 'product' }" @click="tab = 'product'; loadProducts()">商品审核</button>
-        <button :class="{ active: tab === 'seller' }" @click="tab = 'seller'; loadSellers()">企业卖家申请</button>
-        <button :class="{ active: tab === 'user' }" @click="tab = 'user'; loadUsers()">用户管理</button>
-      </div>
-
-      <div v-if="tab === 'product'">
-        <div v-if="!products.length" class="empty">没有待审核商品</div>
-        <table v-else>
-          <thead><tr><th>商品</th><th>卖家</th><th>类型</th><th>价格</th><th>溯源</th><th></th></tr></thead>
-          <tbody>
-            <tr v-for="p in products" :key="p.id">
-              <td><router-link :to="'/product/' + p.id" style="color: var(--brand)">{{ p.title }}</router-link></td>
-              <td class="muted">#{{ p.sellerId }}</td>
-              <td><span class="tag gray">{{ p.typeName }}</span></td>
-              <td class="price">{{ p.price }}</td>
-              <td><span v-if="p.traceable" class="tag trace">已溯源</span><span v-else class="muted">—</span></td>
-              <td style="text-align: right">
-                <button class="ghost" @click="audit(p, true)">通过</button>
-                <button class="ghost danger" @click="audit(p, false)">驳回</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div v-else-if="tab === 'seller'">
-        <div v-if="!sellers.length" class="empty">没有待审核申请</div>
-        <table v-else>
-          <thead><tr><th>企业</th><th>申请人</th><th>执照号</th><th>联系电话</th><th></th></tr></thead>
-          <tbody>
-            <tr v-for="a in sellers" :key="a.id">
-              <td>{{ a.companyName }}</td>
-              <td class="muted">{{ a.username || ('#' + a.userId) }}</td>
-              <td class="muted">{{ a.licenseNo }}</td>
-              <td class="muted">{{ a.contactPhone }}</td>
-              <td style="text-align: right">
-                <button class="ghost" @click="reviewSeller(a, true)">通过</button>
-                <button class="ghost danger" @click="reviewSeller(a, false)">驳回</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div v-else>
-        <table>
-          <thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>角色</th><th>状态</th><th></th></tr></thead>
-          <tbody>
-            <tr v-for="u in users" :key="u.id">
-              <td>{{ u.id }}</td>
-              <td>{{ u.username }}</td>
-              <td class="muted">{{ u.nickname }}</td>
-              <td><span class="tag">{{ u.roleName }}</span></td>
-              <td><span class="tag" :class="u.status === 1 ? 'trace' : 'gray'">{{ u.status === 1 ? '正常' : '已封禁' }}</span></td>
-              <td style="text-align: right">
-                <button v-if="u.role !== 3" class="ghost" @click="toggleUser(u)">{{ u.status === 1 ? '封禁' : '解封' }}</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
 import { onMounted, ref } from 'vue'
-import { api } from '../api'
+import { get, post, toast, mediaUrl } from '../api'
+import { isAdmin } from '../store'
 
 const tab = ref('product')
-const products = ref([])
-const sellers = ref([])
+const pending = ref([])
+const applications = ref([])
 const users = ref([])
-const toast = (m) => window.dispatchEvent(new CustomEvent('app-toast', { detail: m }))
+const loading = ref(false)
 
-async function loadProducts() {
+async function load() {
+  loading.value = true
   try {
-    products.value = await api.get('/api/admin/product/pending')
+    if (tab.value === 'product') pending.value = await get('/api/admin/product/pending')
+    if (tab.value === 'seller') applications.value = await get('/api/admin/seller/applications?status=0')
+    if (tab.value === 'user') users.value = await get('/api/admin/users')
   } catch (e) {
     toast(e.message)
+  } finally {
+    loading.value = false
   }
 }
 
-async function loadSellers() {
-  try {
-    sellers.value = await api.get('/api/admin/seller/applications?status=0')
-  } catch (e) {
-    toast(e.message)
-  }
+function switchTab(t) {
+  tab.value = t
+  load()
 }
 
-async function loadUsers() {
-  try {
-    users.value = await api.get('/api/admin/users')
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-async function audit(p, approve) {
-  const reason = approve ? '' : prompt('驳回原因', '图片与描述不符')
+async function auditProduct(p, approve) {
+  const reason = approve ? '' : (prompt('请填写驳回原因', '图片与描述不符') || '')
   if (!approve && !reason) return
   try {
-    await api.post('/api/admin/product/' + p.id + '/audit', { approve, reason: reason || '' })
+    await post(`/api/admin/product/${p.id}/audit`, { approve, reason })
     toast(approve ? '已通过' : '已驳回')
-    await loadProducts()
+    load()
   } catch (e) {
     toast(e.message)
   }
 }
 
-async function reviewSeller(a, approve) {
-  const reason = approve ? '' : prompt('驳回原因', '营业执照信息不清晰')
+async function auditSeller(a, approve) {
+  const reason = approve ? '' : (prompt('请填写驳回原因', '资质信息不完整') || '')
   if (!approve && !reason) return
   try {
-    await api.post('/api/admin/seller/applications/' + a.id + '/review', { approve, reason: reason || '' })
+    await post(`/api/admin/seller/applications/${a.id}/review`, { approve, reason })
     toast(approve ? '已通过' : '已驳回')
-    await loadSellers()
+    load()
   } catch (e) {
     toast(e.message)
   }
 }
 
 async function toggleUser(u) {
+  const next = u.status === 1 ? 0 : 1
+  if (!confirm(next === 1 ? `解除封禁 ${u.username}？` : `封禁 ${u.username}？`)) return
   try {
-    await api.post('/api/admin/users/' + u.id + '/status?status=' + (u.status === 1 ? 0 : 1))
+    await post(`/api/admin/users/${u.id}/status`, { status: next })
     toast('已更新')
-    await loadUsers()
+    load()
   } catch (e) {
     toast(e.message)
   }
 }
 
-onMounted(loadProducts)
+onMounted(load)
 </script>
+
+<template>
+  <div class="topbar">
+    <span class="back" @click="$router.back()">‹</span>
+    <span class="title">管理台</span>
+    <span class="spacer"></span>
+    <span class="act" @click="load">刷新</span>
+  </div>
+
+  <div class="chips">
+    <button class="chip" :class="{ on: tab === 'product' }" @click="switchTab('product')">商品审核</button>
+    <button class="chip" :class="{ on: tab === 'seller' }" @click="switchTab('seller')">企业卖家申请</button>
+    <button class="chip" :class="{ on: tab === 'user' }" @click="switchTab('user')">用户管理</button>
+  </div>
+
+  <div v-if="!isAdmin()" class="empty">仅平台管理员可访问</div>
+
+  <template v-else>
+    <div v-if="tab === 'product'">
+      <div v-if="!loading && !pending.length" class="empty">没有待审核商品</div>
+      <div v-for="p in pending" :key="p.id" class="card">
+        <div style="display:flex;gap:10px">
+          <div style="width:72px;height:72px;border-radius:8px;background:#eef1f6;overflow:hidden;flex:0 0 72px">
+            <img v-if="p.images && p.images.length" :src="mediaUrl(p.images[0])" style="width:100%;height:100%;object-fit:cover" />
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:14px;font-weight:600">{{ p.title }}</div>
+            <div style="font-size:12px;color:#8d949f;margin-top:2px">
+              {{ p.type === 1 ? '企业商品' : '个人商品' }} · ¥{{ p.price }} · 卖家 #{{ p.sellerId }}
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+              <span v-for="t in (p.tags || [])" :key="t" class="tag">#{{ t }}</span>
+              <span v-if="p.traceable" class="tag trace">已溯源</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn primary sm" style="flex:1" @click="auditProduct(p, true)">通过</button>
+          <button class="btn danger sm" style="flex:1" @click="auditProduct(p, false)">驳回</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="tab === 'seller'">
+      <div v-if="!loading && !applications.length" class="empty">没有待审核的企业卖家申请</div>
+      <div v-for="a in applications" :key="a.id" class="card">
+        <div style="font-size:14px;font-weight:600">{{ a.companyName }}</div>
+        <div style="font-size:12px;color:#8d949f;margin-top:2px">执照：{{ a.licenseNo }} · 电话：{{ a.contactPhone }}</div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn primary sm" style="flex:1" @click="auditSeller(a, true)">通过</button>
+          <button class="btn danger sm" style="flex:1" @click="auditSeller(a, false)">驳回</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="tab === 'user'">
+      <div v-for="u in users" :key="u.id" class="row">
+        <div class="grow">
+          <div style="font-size:14px">{{ u.nickname || u.username }} <span class="tag" style="margin-left:4px">{{ ['普通用户','企业卖家','客服','管理员'][u.role] || u.role }}</span></div>
+          <div style="font-size:12px;color:#8d949f">{{ u.username }} · {{ u.phone || '未填手机号' }}</div>
+        </div>
+        <button v-if="u.role !== 3" class="btn sm" :class="u.status === 1 ? 'danger' : 'ghost'" @click="toggleUser(u)">
+          {{ u.status === 1 ? '封禁' : '解封' }}
+        </button>
+      </div>
+    </div>
+  </template>
+</template>

@@ -1,118 +1,272 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { get, mediaUrl, post, put, toast, upload } from '../api'
+import { state, isAdmin } from '../store'
+
+const route = useRoute()
+const router = useRouter()
+const editId = route.params.id
+const editing = computed(() => !!editId)
+
+const TAGS = ref(['手机', '电脑', '数码配件', '家电', '百货', '食品', '水果', '服饰', '鞋包', '图书', '美妆', '母婴', '运动', '家居', '其他'])
+const CATEGORIES = ['手机', '电脑', '数码配件', '家电', '百货', '食品', '水果', '服饰', '鞋包', '图书', '美妆', '母婴', '运动', '家居', '其他']
+
+const form = reactive({
+  title: '',
+  description: '',
+  category: '百货',
+  price: '',
+  itemCondition: 2,
+  stock: 1,
+  type: 0,
+  tags: [],
+  images: [],
+  videoUrl: '',
+  traceableOrderId: null
+})
+
+const traceOrders = ref([])
+const showOrders = ref(false)
+const uploading = ref(false)
+const saving = ref(false)
+
+const canEnterprise = computed(() => state.user && (state.user.role === 1 || state.user.role === 3))
+
+async function loadTraceOrders() {
+  try {
+    traceOrders.value = await get('/api/product/traceable-orders')
+    showOrders.value = true
+  } catch (e) {
+    toast(e.message)
+  }
+}
+
+function pickImages(e) {
+  const files = Array.from(e.target.files || [])
+  files.forEach(async (f) => {
+    if (form.images.length >= 9) {
+      toast('最多上传 9 张图片')
+      return
+    }
+    uploading.value = true
+    try {
+      const url = await upload(f)
+      form.images.push(url)
+    } catch (err) {
+      toast(err.message)
+    } finally {
+      uploading.value = false
+    }
+  })
+  e.target.value = ''
+}
+
+async function pickVideo(e) {
+  const f = e.target.files && e.target.files[0]
+  e.target.value = ''
+  if (!f) return
+  uploading.value = true
+  try {
+    form.videoUrl = await upload(f)
+  } catch (err) {
+    toast(err.message)
+  } finally {
+    uploading.value = false
+  }
+}
+
+function toggleTag(t) {
+  const i = form.tags.indexOf(t)
+  if (i >= 0) form.tags.splice(i, 1)
+  else if (form.tags.length >= 5) toast('最多选择 5 个标签')
+  else form.tags.push(t)
+}
+
+function chooseOrder(o) {
+  form.traceableOrderId = o.id
+  showOrders.value = false
+}
+
+const chosenOrder = computed(() => traceOrders.value.find(o => o.id === form.traceableOrderId))
+
+async function submit() {
+  if (form.title.trim().length < 4) return toast('标题至少 4 个字')
+  if (!form.description.trim()) return toast('请填写商品描述')
+  if (!(Number(form.price) > 0)) return toast('请填写正确的价格')
+  if (form.images.length < 1) return toast('至少上传 1 张商品图片')
+  if (form.images.length + (form.videoUrl ? 1 : 0) > 9) return toast('图片与视频合计不超过 9 个')
+  if (!form.tags.length) return toast('请至少选择 1 个标签')
+
+  saving.value = true
+  const body = {
+    title: form.title.trim(),
+    description: form.description.trim(),
+    category: form.category,
+    price: Number(form.price),
+    itemCondition: form.itemCondition,
+    stock: Number(form.stock) || 1,
+    type: form.type,
+    tags: form.tags,
+    images: form.images,
+    videoUrl: form.videoUrl || null,
+    traceableOrderId: form.traceableOrderId || null
+  }
+  try {
+    if (editing.value) {
+      await put('/api/product/' + editId, body)
+      toast('已保存')
+    } else {
+      await post('/api/product', body)
+      toast('已提交，等待管理员审核')
+    }
+    router.replace('/sell')
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(async () => {
+  if (editing.value) {
+    try {
+      const r = await get('/api/product/detail/' + editId)
+      const p = r.product
+      Object.assign(form, {
+        title: p.title,
+        description: p.description,
+        category: p.category || '百货',
+        price: p.price,
+        itemCondition: p.itemCondition || 2,
+        stock: p.stock,
+        type: p.type || 0,
+        tags: p.tags || [],
+        images: p.images || [],
+        videoUrl: p.videoUrl || '',
+        traceableOrderId: p.sourceOrderId || null
+      })
+    } catch (e) {
+      toast(e.message)
+    }
+  }
+})
+</script>
+
 <template>
-  <div style="max-width: 720px; margin: 0 auto">
-    <div class="card">
-      <h2 style="margin-top: 0">发布商品</h2>
-      <p class="muted" style="margin-top: 0">企业商品需要先成为企业卖家；个人商品可关联自己已完成的企业商品订单作为溯源凭证。</p>
+  <div class="topbar">
+    <span class="back" @click="router.back()">‹</span>
+    <span class="title">{{ editing ? '编辑商品' : '上架商品' }}</span>
+  </div>
 
-      <label class="field"><span>标题</span><input v-model="form.title" maxlength="60" placeholder="如 索尼 WH-1000XM4 头戴降噪耳机" /></label>
-      <label class="field"><span>描述</span><textarea v-model="form.description" rows="3" placeholder="使用时长、附件、瑕疵等"></textarea></label>
-
-      <div class="form2">
-        <label class="field"><span>分类</span>
-          <select v-model="form.category">
-            <option value="">未分类</option>
-            <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
-          </select>
-        </label>
-        <label class="field"><span>价格（元）</span><input v-model.number="form.price" type="number" min="0.01" step="0.01" /></label>
-        <label class="field"><span>成色</span>
-          <select v-model.number="form.itemCondition">
-            <option :value="1">全新</option>
-            <option :value="2">几乎全新</option>
-            <option :value="3">轻微使用</option>
-            <option :value="4">明显使用</option>
-          </select>
-        </label>
-        <label class="field"><span>库存</span><input v-model.number="form.stock" type="number" min="1" /></label>
-        <label class="field"><span>商品类型</span>
-          <select v-model.number="form.type">
-            <option :value="0">个人商品</option>
-            <option :value="1">企业商品（需企业卖家资格）</option>
-          </select>
-        </label>
-        <label class="field"><span>封面图链接（选填）</span><input v-model="form.coverUrl" placeholder="https://..." /></label>
-      </div>
-
-      <div v-if="form.type === 0" class="tracebox">
-        <div class="between">
-          <strong>关联历史订单（溯源）</strong>
-          <button class="ghost" @click="loadCandidates">{{ candidates.length ? '刷新' : '查询可关联订单' }}</button>
+  <div class="page">
+    <div class="card" style="margin:0 0 12px">
+      <h3>图片与视频</h3>
+      <div class="uploader">
+        <div v-for="(u, i) in form.images" :key="u + i" class="cell">
+          <img :src="mediaUrl(u)" />
+          <span class="del" @click="form.images.splice(i, 1)">✕</span>
         </div>
-        <p class="muted" style="margin: 6px 0 10px; font-size: 13px">
-          只列出「我买的、已完成、企业商品」的订单；选中后商品会标记为「已溯源」。
-        </p>
-        <div v-if="candidateLoaded && !candidates.length" class="empty" style="padding: 16px 0">没有符合条件的订单</div>
-        <div v-for="c in candidates" :key="c.id" class="cand" :class="{ active: form.traceableOrderId === c.id }" @click="pick(c)">
-          <div class="between">
-            <span>{{ c.firstItemName || ('订单 ' + c.orderNo) }}</span>
-            <span class="muted">¥{{ c.totalAmount }}</span>
-          </div>
-          <div class="muted" style="font-size: 12px">{{ c.orderNo }} · {{ (c.createdAt || '').slice(0, 10) }}</div>
+        <label v-if="form.images.length < 9" class="cell">
+          ＋
+          <input type="file" accept="image/*" multiple style="display:none" @change="pickImages" />
+        </label>
+        <div v-if="form.videoUrl" class="cell" style="background:#000">
+          <video :src="mediaUrl(form.videoUrl)" style="width:100%;height:100%;object-fit:cover"></video>
+          <span class="del" @click="form.videoUrl = ''">✕</span>
         </div>
-        <button v-if="form.traceableOrderId" class="ghost" @click="form.traceableOrderId = null">取消关联</button>
+        <label v-else-if="!form.videoUrl && form.images.length + 1 <= 9" class="cell" style="font-size:12px;display:flex;flex-direction:column;gap:2px">
+          ▶ 视频
+          <input type="file" accept="video/*" style="display:none" @change="pickVideo" />
+        </label>
       </div>
+      <p style="color:#8d949f;font-size:12px;margin:8px 0 0">至少 1 张图片；图片 + 视频合计不超过 9 个，视频最多 1 个。</p>
+    </div>
 
-      <div class="row" style="justify-content: flex-end; margin-top: 8px">
-        <button @click="$router.back()">取消</button>
-        <button class="primary" :disabled="busy" @click="submit">{{ busy ? '提交中…' : '提交审核' }}</button>
+    <div class="field">
+      <label>标题</label>
+      <input v-model="form.title" maxlength="40" placeholder="例如：索尼 WH-1000XM4 头戴式降噪耳机" />
+    </div>
+
+    <div class="field">
+      <label>详细描述</label>
+      <textarea v-model="form.description" placeholder="使用时长、成色、配件、瑕疵等，越详细越好卖"></textarea>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="field">
+        <label>分类</label>
+        <select v-model="form.category">
+          <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>价格（元）</label>
+        <input v-model="form.price" type="number" min="0" placeholder="0.00" />
+      </div>
+      <div class="field">
+        <label>成色</label>
+        <select v-model.number="form.itemCondition">
+          <option :value="1">全新</option>
+          <option :value="2">几乎全新</option>
+          <option :value="3">轻微使用</option>
+          <option :value="4">明显使用</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>库存</label>
+        <input v-model.number="form.stock" type="number" min="1" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>商品类型</label>
+      <select v-model.number="form.type">
+        <option :value="0">个人商品</option>
+        <option :value="1" :disabled="!canEnterprise">企业商品（需企业卖家）</option>
+      </select>
+      <p v-if="!canEnterprise" style="color:#8d949f;font-size:12px;margin:6px 0 0">
+        企业商品需要先申请成为企业卖家（在「我的 → 申请成为企业卖家」）。
+      </p>
+    </div>
+
+    <div class="field">
+      <label>标签（最多 5 个，用于买家筛选）</label>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button v-for="t in TAGS" :key="t" class="chip" :class="{ on: form.tags.includes(t) }" @click="toggleTag(t)">{{ t }}</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin:0 0 12px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">关联历史订单（溯源）</h3>
+        <button class="btn sm ghost" @click="loadTraceOrders">选择订单</button>
+      </div>
+      <p style="color:#8d949f;font-size:12px;margin:8px 0 0">
+        仅可关联「我买到的」中已完成、且商品全部为企业商品的订单；同一订单只能被使用一次。
+      </p>
+      <div v-if="chosenOrder" style="margin-top:8px;font-size:13px;color:#1a9c53">
+        已选择：{{ chosenOrder.orderNo }}（{{ chosenOrder.summary }}）
+        <span style="color:#8d949f;margin-left:6px" @click="form.traceableOrderId = null">取消</span>
+      </div>
+    </div>
+
+    <button class="btn primary block" :disabled="saving || uploading" style="height:46px" @click="submit">
+      {{ saving ? '提交中…' : (editing ? '保存修改' : '提交审核') }}
+    </button>
+  </div>
+
+  <div v-if="showOrders" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:flex-end" @click.self="showOrders = false">
+    <div style="width:100%;max-width:520px;margin:0 auto;background:#fff;border-radius:16px 16px 0 0;padding:16px;max-height:70vh;overflow-y:auto">
+      <h3 style="margin:0 0 8px">选择可溯源的订单</h3>
+      <div v-if="!traceOrders.length" class="empty">暂无可用的已完成企业商品订单</div>
+      <div v-for="o in traceOrders" :key="o.id" class="row" style="cursor:pointer" @click="!o.used && chooseOrder(o)">
+        <div class="grow">
+          <div style="font-size:13px;font-weight:600">{{ o.orderNo }}</div>
+          <div style="font-size:12px;color:#8d949f">{{ o.summary }} · ¥{{ o.totalAmount }}</div>
+        </div>
+        <span class="tag" :class="{ warn: o.used }">{{ o.used ? '已被使用' : '可用' }}</span>
       </div>
     </div>
   </div>
 </template>
-
-<script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { api } from '../api'
-
-const router = useRouter()
-const busy = ref(false)
-const categories = ref(['数码', '家电', '图书', '服饰', '家居'])
-const candidates = ref([])
-const candidateLoaded = ref(false)
-const form = reactive({
-  title: '', description: '', category: '', price: null, itemCondition: 2,
-  type: 0, stock: 1, coverUrl: '', traceableOrderId: null
-})
-
-async function loadCandidates() {
-  try {
-    const rows = await api.get('/api/order/buyer')
-    candidates.value = (rows || []).filter((o) => o.status === 3 && (o.items || []).some((i) => i.productType === 1))
-    candidateLoaded.value = true
-  } catch (e) {
-    window.dispatchEvent(new CustomEvent('app-toast', { detail: e.message }))
-  }
-}
-
-function pick(c) {
-  form.traceableOrderId = c.id
-}
-
-async function submit() {
-  busy.value = true
-  try {
-    const body = { ...form }
-    if (!body.traceableOrderId) delete body.traceableOrderId
-    const p = await api.post('/api/product', body)
-    window.dispatchEvent(new CustomEvent('app-toast', { detail: '已提交，等待管理员审核' }))
-    router.push('/product/' + p.id)
-  } catch (e) {
-    window.dispatchEvent(new CustomEvent('app-toast', { detail: e.message }))
-  } finally {
-    busy.value = false
-  }
-}
-
-onMounted(() => {
-  api.get('/api/product/categories').then((r) => { if (r && r.length) categories.value = r }).catch(() => {})
-})
-</script>
-
-<style scoped>
-.form2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
-.tracebox { border: 1px dashed var(--line); border-radius: 10px; padding: 12px; margin: 4px 0 12px; }
-.cand { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
-.cand.active { border-color: var(--brand); background: #f5f8ff; }
-@media (max-width: 760px) { .form2 { grid-template-columns: 1fr; } }
-</style>

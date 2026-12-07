@@ -1,155 +1,68 @@
-<template>
-  <div class="layout">
-    <div class="card">
-      <h2 style="margin-top: 0">个人中心</h2>
-      <div class="muted" style="margin-bottom: 12px">账号 {{ me.username }} · {{ roleName(me.role) }}</div>
-
-      <label class="field"><span>昵称</span><input v-model="profile.nickname" /></label>
-      <label class="field"><span>手机号</span><input v-model="profile.phone" /></label>
-      <div class="row" style="justify-content: flex-end">
-        <button class="primary" :disabled="busy" @click="saveProfile">保存资料</button>
-      </div>
-
-      <hr style="border: none; border-top: 1px solid var(--line); margin: 18px 0" />
-
-      <h3 style="margin-top: 0">修改密码</h3>
-      <label class="field"><span>原密码</span><input v-model="pwd.oldPassword" type="password" /></label>
-      <label class="field"><span>新密码（6-20 位）</span><input v-model="pwd.newPassword" type="password" /></label>
-      <div class="row" style="justify-content: flex-end">
-        <button :disabled="busy" @click="changePassword">修改密码</button>
-      </div>
-
-      <hr style="border: none; border-top: 1px solid var(--line); margin: 18px 0" />
-
-      <h3 style="margin-top: 0">成为企业卖家</h3>
-      <div v-if="me.role === 1" class="muted">你已经是企业卖家，可以发布企业商品。</div>
-      <template v-else>
-        <label class="field"><span>企业名称</span><input v-model="apply.companyName" /></label>
-        <label class="field"><span>营业执照号</span><input v-model="apply.licenseNo" /></label>
-        <label class="field"><span>联系电话</span><input v-model="apply.contactPhone" /></label>
-        <div class="row" style="justify-content: flex-end">
-          <button class="primary" :disabled="busy" @click="submitApply">提交申请</button>
-        </div>
-        <div v-if="applications.length" style="margin-top: 12px">
-          <div v-for="a in applications" :key="a.id" class="muted" style="font-size: 13px">
-            {{ a.companyName }} · {{ a.statusName }} <span v-if="a.rejectReason">（{{ a.rejectReason }}）</span>
-          </div>
-        </div>
-      </template>
-    </div>
-
-    <div class="card">
-      <div class="between">
-        <h3 style="margin: 0">收货地址</h3>
-        <button class="ghost" @click="showAddr = !showAddr">{{ showAddr ? '收起' : '新增地址' }}</button>
-      </div>
-
-      <div v-if="showAddr" style="margin-top: 12px">
-        <label class="field"><span>收货人</span><input v-model="addr.receiver" /></label>
-        <label class="field"><span>手机号</span><input v-model="addr.phone" /></label>
-        <label class="field"><span>所在地区</span><input v-model="addr.region" placeholder="如 上海市浦东新区" /></label>
-        <label class="field"><span>详细地址</span><input v-model="addr.detail" /></label>
-        <label class="row" style="gap: 6px; margin-bottom: 10px">
-          <input type="checkbox" v-model="addr.isDefault" style="width: 16px" />设为默认地址
-        </label>
-        <div class="row" style="justify-content: flex-end">
-          <button class="primary" @click="saveAddr">保存</button>
-        </div>
-      </div>
-
-      <div v-if="!addresses.length" class="empty">还没有收货地址</div>
-      <div v-for="a in addresses" :key="a.id" class="addr">
-        <div class="between">
-          <strong>{{ a.receiver }} {{ a.phone }} <span v-if="a.isDefault" class="tag trace">默认</span></strong>
-          <button class="ghost danger" @click="removeAddr(a)">删除</button>
-        </div>
-        <div class="muted">{{ a.region }} {{ a.detail }}</div>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { api } from '../api'
-import { roleName, state } from '../store'
+import { get, post, put, toast } from '../api'
+import { state, loadMe } from '../store'
 
-const me = ref(state.user || {})
-const busy = ref(false)
-const profile = reactive({ nickname: '', phone: '' })
-const pwd = reactive({ oldPassword: '', newPassword: '' })
-const apply = reactive({ companyName: '', licenseNo: '', contactPhone: '' })
-const applications = ref([])
+const form = reactive({ nickname: '', phone: '' })
+const pwd = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 const addresses = ref([])
+const editing = ref(null)
+const addr = reactive({ receiver: '', phone: '', region: '', detail: '', isDefault: false })
 const showAddr = ref(false)
-const addr = reactive({ receiver: '', phone: '', region: '', detail: '', isDefault: true })
-
-const toast = (m) => window.dispatchEvent(new CustomEvent('app-toast', { detail: m }))
 
 async function load() {
-  me.value = await api.get('/api/user/profile')
-  state.user = me.value
-  profile.nickname = me.value.nickname || ''
-  profile.phone = me.value.phone || ''
-  addresses.value = await api.get('/api/user/addresses').catch(() => [])
-  applications.value = await api.get('/api/user/seller/applications').catch(() => [])
+  try {
+    const me = await get('/api/user/profile')
+    form.nickname = me.nickname || ''
+    form.phone = me.phone || ''
+    addresses.value = await get('/api/user/addresses')
+  } catch (e) {
+    toast(e.message)
+  }
 }
 
 async function saveProfile() {
-  busy.value = true
   try {
-    me.value = await api.put('/api/user/profile', profile)
-    state.user = me.value
-    toast('资料已保存')
+    await put('/api/user/profile', { nickname: form.nickname.trim(), phone: form.phone.trim() })
+    await loadMe()
+    toast('已保存')
   } catch (e) {
     toast(e.message)
-  } finally {
-    busy.value = false
   }
 }
 
-async function changePassword() {
-  busy.value = true
+async function changePwd() {
+  if (pwd.newPassword.length < 6) return toast('新密码至少 6 位')
+  if (pwd.newPassword !== pwd.confirm) return toast('两次输入的新密码不一致')
   try {
-    await api.put('/api/user/password', pwd)
-    pwd.oldPassword = ''
-    pwd.newPassword = ''
+    await put('/api/user/password', { oldPassword: pwd.oldPassword, newPassword: pwd.newPassword })
+    pwd.oldPassword = pwd.newPassword = pwd.confirm = ''
     toast('密码已修改')
   } catch (e) {
     toast(e.message)
-  } finally {
-    busy.value = false
   }
 }
 
-async function submitApply() {
-  busy.value = true
-  try {
-    await api.post('/api/user/seller/apply', apply)
-    toast('申请已提交，等待管理员审核')
-    await load()
-  } catch (e) {
-    toast(e.message)
-  } finally {
-    busy.value = false
-  }
+function openAddr(a) {
+  editing.value = a ? a.id : null
+  Object.assign(addr, {
+    receiver: a ? a.receiver : '',
+    phone: a ? a.phone : '',
+    region: a ? a.region : '',
+    detail: a ? a.detail : '',
+    isDefault: a ? !!a.isDefault : addresses.value.length === 0
+  })
+  showAddr.value = true
 }
 
 async function saveAddr() {
+  if (!addr.receiver || !addr.phone || !addr.region || !addr.detail) return toast('请填写完整地址')
   try {
-    await api.post('/api/user/addresses', addr)
+    if (editing.value) await put('/api/user/addresses/' + editing.value, { ...addr })
+    else await post('/api/user/addresses', { ...addr })
     showAddr.value = false
-    addresses.value = await api.get('/api/user/addresses')
-    toast('地址已保存')
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-async function removeAddr(a) {
-  try {
-    await api.del('/api/user/addresses/' + a.id)
-    addresses.value = await api.get('/api/user/addresses')
+    addresses.value = await get('/api/user/addresses')
+    toast('已保存')
   } catch (e) {
     toast(e.message)
   }
@@ -158,8 +71,75 @@ async function removeAddr(a) {
 onMounted(load)
 </script>
 
-<style scoped>
-.layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; align-items: start; }
-.addr { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-top: 10px; }
-@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
-</style>
+<template>
+  <div class="topbar">
+    <span class="back" @click="$router.back()">‹</span>
+    <span class="title">个人信息设置</span>
+  </div>
+
+  <div class="card">
+    <h3>基本资料</h3>
+    <div class="field">
+      <label>昵称</label>
+      <input v-model="form.nickname" placeholder="展示给买家的名字" />
+    </div>
+    <div class="field">
+      <label>手机号</label>
+      <input v-model="form.phone" placeholder="企业卖家申请与订单联系会用到这里" />
+    </div>
+    <div class="field">
+      <label>用户名（不可修改）</label>
+      <input :value="state.user ? state.user.username : ''" disabled />
+    </div>
+    <button class="btn primary block" @click="saveProfile">保存资料</button>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 style="margin:0">收货地址</h3>
+      <button class="btn sm ghost" @click="openAddr(null)">＋ 新增</button>
+    </div>
+    <div v-if="!addresses.length" class="empty" style="padding:16px 0">还没有收货地址</div>
+    <div v-for="a in addresses" :key="a.id" class="row" style="padding:10px 0" @click="openAddr(a)">
+      <div class="grow">
+        <div style="font-size:13px;font-weight:600">
+          {{ a.receiver }} {{ a.phone }}
+          <span v-if="a.isDefault" class="tag trace" style="margin-left:4px">默认</span>
+        </div>
+        <div style="font-size:12px;color:#8d949f">{{ a.region }} {{ a.detail }}</div>
+      </div>
+      <span class="right">编辑 ›</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>修改密码</h3>
+    <div class="field">
+      <label>原密码</label>
+      <input v-model="pwd.oldPassword" type="password" />
+    </div>
+    <div class="field">
+      <label>新密码</label>
+      <input v-model="pwd.newPassword" type="password" placeholder="至少 6 位" />
+    </div>
+    <div class="field">
+      <label>确认新密码</label>
+      <input v-model="pwd.confirm" type="password" />
+    </div>
+    <button class="btn ghost block" @click="changePwd">修改密码</button>
+  </div>
+
+  <div v-if="showAddr" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:flex-end" @click.self="showAddr = false">
+    <div style="width:100%;max-width:520px;margin:0 auto;background:#fff;border-radius:16px 16px 0 0;padding:16px">
+      <h3 style="margin:0 0 10px">{{ editing ? '编辑地址' : '新增地址' }}</h3>
+      <div class="field"><label>收货人</label><input v-model="addr.receiver" /></div>
+      <div class="field"><label>手机号</label><input v-model="addr.phone" /></div>
+      <div class="field"><label>所在地区</label><input v-model="addr.region" placeholder="如 江苏省南京市玄武区" /></div>
+      <div class="field"><label>详细地址</label><input v-model="addr.detail" placeholder="街道、门牌号" /></div>
+      <label style="display:flex;align-items:center;gap:6px;margin-bottom:12px;font-size:13px">
+        <input type="checkbox" v-model="addr.isDefault" /> 设为默认地址
+      </label>
+      <button class="btn primary block" @click="saveAddr">保存</button>
+    </div>
+  </div>
+</template>
