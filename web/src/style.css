@@ -8,6 +8,8 @@
   --card: #ffffff;
   --radius: 12px;
   --tab-h: 56px;
+  /* 手机状态栏（时间/电量）占用的高度，浏览器里通常是 0 */
+  --safe-top: env(safe-area-inset-top, 0px);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -41,7 +43,10 @@ button { cursor: pointer; border: 0; background: none; }
 }
 .shell.no-tab { padding-bottom: 0; }
 
-.page { padding: 12px 12px 20px; }
+/* 没有顶栏的页面（买/卖/聊天/我的）：正文自己让开状态栏 */
+.page { padding: calc(12px + var(--safe-top)) 12px 20px; }
+/* 有顶栏的页面：顶栏已吃掉安全区，正文不必重复留白 */
+.shell:has(.topbar) .page { padding-top: 12px; }
 
 /* 顶部栏 */
 .topbar {
@@ -51,8 +56,8 @@ button { cursor: pointer; border: 0; background: none; }
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 50px;
-  padding: 0 12px;
+  height: calc(50px + var(--safe-top));
+  padding: var(--safe-top) 12px 0;
   background: #fff;
   border-bottom: 1px solid var(--line);
 }
@@ -89,12 +94,12 @@ button { cursor: pointer; border: 0; background: none; }
 .tabbar button.on { color: var(--brand); font-weight: 600; }
 .tabbar .ico { font-size: 18px; line-height: 1; }
 
-/* 搜索栏 */
+/* 搜索栏（买页顶部，需让开手机状态栏） */
 .searchbar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: calc(8px + var(--safe-top)) 12px 8px;
   background: #fff;
 }
 .searchbar .box {
@@ -363,3 +368,4 @@ button { cursor: pointer; border: 0; background: none; }
 @media (min-width: 521px) {
   .shell { box-shadow: 0 0 24px rgba(20, 24, 31, .08); }
 }
+
