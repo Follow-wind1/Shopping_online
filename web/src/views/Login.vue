@@ -67,6 +67,10 @@ async function submit() {
         还没有账号？<router-link to="/register" style="color:#ff5a2d">立即注册</router-link>
       </p>
 
+      <p style="text-align:center;margin-top:12px;font-size:12px">
+        <router-link to="/server" style="color:#8d949f">打不开、连不上？点这里设置服务器地址</router-link>
+      </p>
+
       <div style="margin-top:26px">
         <div style="color:#8d949f;font-size:12px;margin-bottom:8px">演示账号（密码均为 123456）</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">

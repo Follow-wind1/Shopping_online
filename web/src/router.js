@@ -25,7 +25,8 @@ const routes = [
   { path: '/seller-apply', component: () => import('./views/SellerApply.vue'), meta: { auth: true } },
   { path: '/aftersale', component: () => import('./views/AfterSale.vue'), meta: { auth: true } },
   { path: '/admin', component: () => import('./views/Admin.vue'), meta: { auth: true } },
-  { path: '/software', component: () => import('./views/Software.vue') }
+  { path: '/software', component: () => import('./views/Software.vue') },
+  { path: '/server', component: () => import('./views/Server.vue') }
 ]
 
 const router = createRouter({

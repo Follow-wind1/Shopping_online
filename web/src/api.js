@@ -1,6 +1,34 @@
 // 统一的后端访问封装：解包 {code,message,data}，401 自动回登录页
-const BASE = import.meta.env.VITE_API_BASE || ''
+// 服务器地址优先级：本机设置（localStorage）> 打包时的 VITE_API_BASE > 同源
+const BUILD_BASE = import.meta.env.VITE_API_BASE || ''
+const BASE_KEY = 'apiBase'
 const TOKEN_KEY = 'token'
+
+export function getApiBase() {
+  return (localStorage.getItem(BASE_KEY) || BUILD_BASE).replace(/\/+$/, '')
+}
+
+export function setApiBase(url) {
+  const v = (url || '').trim().replace(/\/+$/, '')
+  if (v) localStorage.setItem(BASE_KEY, v)
+  else localStorage.removeItem(BASE_KEY)
+}
+
+/** 探测某个地址是否是可用的后端（/api/product/list 能返回 code=0） */
+export async function pingApi(base) {
+  const url = (base || '').replace(/\/+$/, '') + '/api/product/list?page=1&size=1'
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 4000)
+  try {
+    const resp = await fetch(url, { signal: ctrl.signal })
+    const body = await resp.json()
+    return body && body.code === 0
+  } catch (e) {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY) || ''
@@ -16,7 +44,7 @@ export function mediaUrl(u) {
   if (!u) return ''
   if (u.startsWith('http')) return u
   if (u.startsWith('/demo/')) return u
-  return BASE + u
+  return getApiBase() + u
 }
 
 async function handle(resp) {
@@ -45,11 +73,11 @@ function headers(json = true) {
 }
 
 export async function get(path) {
-  return handle(await fetch(BASE + path, { headers: headers(false) }))
+  return handle(await fetch(getApiBase() + path, { headers: headers(false) }))
 }
 
 export async function post(path, body) {
-  return handle(await fetch(BASE + path, {
+  return handle(await fetch(getApiBase() + path, {
     method: 'POST',
     headers: headers(),
     body: body === undefined ? '{}' : JSON.stringify(body)
@@ -57,7 +85,7 @@ export async function post(path, body) {
 }
 
 export async function put(path, body) {
-  return handle(await fetch(BASE + path, {
+  return handle(await fetch(getApiBase() + path, {
     method: 'PUT',
     headers: headers(),
     body: body === undefined ? '{}' : JSON.stringify(body)
@@ -65,14 +93,14 @@ export async function put(path, body) {
 }
 
 export async function del(path) {
-  return handle(await fetch(BASE + path, { method: 'DELETE', headers: headers(false) }))
+  return handle(await fetch(getApiBase() + path, { method: 'DELETE', headers: headers(false) }))
 }
 
 /** 上传图片或视频，返回可直接访问的地址 */
 export async function upload(file) {
   const fd = new FormData()
   fd.append('file', file)
-  const resp = await fetch(BASE + '/api/product/upload', {
+  const resp = await fetch(getApiBase() + '/api/product/upload', {
     method: 'POST',
     headers: headers(false),
     body: fd

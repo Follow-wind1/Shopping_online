@@ -86,6 +86,11 @@ function switchAccount() {
       <span class="grow">管理台</span>
       <span class="right">›</span>
     </button>
+    <button class="row" style="width:100%;text-align:left" @click="go('/server')">
+      <span style="font-size:18px">🌐</span>
+      <span class="grow">服务器地址</span>
+      <span class="right">›</span>
+    </button>
     <button class="row" style="width:100%;text-align:left" @click="go('/software')">
       <span style="font-size:18px">📄</span>
       <span class="grow">软件说明</span>
