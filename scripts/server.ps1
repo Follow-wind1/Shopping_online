@@ -123,7 +123,8 @@ function Do-Start {
     $out = Join-Path $LogDir "$($s.Name).log"
     $err = Join-Path $LogDir "$($s.Name).err.log"
     $p = Start-Process -FilePath $java -ArgumentList @('-jar', "`"$jar`"", "--server.port=$($s.Port)") `
-         -RedirectStandardOutput $out -RedirectStandardError $err -WindowStyle Hidden -PassThru
+         -RedirectStandardOutput $out -RedirectStandardError $err -WindowStyle Hidden -PassThru `
+         -WorkingDirectory $Root
     Add-Content -Path $PidFile -Value "$($s.Name)|$($p.Id)|$($s.Port)"
     $started += $s
     Write-Ok "$($s.Name) 已启动，PID=$($p.Id)，端口 $($s.Port)"
