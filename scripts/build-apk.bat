@@ -2,7 +2,7 @@
 rem Build the Android debug APK for the demo app.
 rem Usage: build-apk.bat [apiBase]
 rem   - no argument: auto-detect this PC's LAN IPv4 and use http://<ip>:8080
-rem   - with argument: use it as the API base, e.g. build-apk.bat http://192.168.43.5:8080
+rem   - with argument: use it, e.g. build-apk.bat http://192.168.43.5:8080
 rem Requires: JDK 21 (Capacitor 7), node deps in web\ and mobile\, local Gradle 8.13.
 chcp 65001 >nul
 setlocal
@@ -11,11 +11,11 @@ set "GRADLE=D:\Dev\Android\gradle\gradle-8.13\bin\gradle.bat"
 set "ROOT=%~dp0.."
 set "API_BASE=%~1"
 
-if "%API_BASE%"=="" (
-  echo [detect] looking for LAN IPv4 ...
-  for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "(Get-NetIPAddress -AddressFamily IPv4 ^| Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike '*Loopback*' } ^| Sort-Object -Property SkipAsSource ^| Select-Object -First 1).IPAddress"`) do set "LANIP=%%i"
-  if not "%LANIP%"=="" set "API_BASE=http://%LANIP%:8080"
-)
+if not "%API_BASE%"=="" goto :have_base
+echo [detect] looking for LAN IPv4 ...
+for /f "usebackq delims=" %%i in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0lan-ip.ps1"`) do set "LANIP=%%i"
+if not "%LANIP%"=="" set "API_BASE=http://%LANIP%:8080"
+:have_base
 
 if "%API_BASE%"=="" (
   echo [error] cannot detect LAN IP, please pass one: build-apk.bat http://192.168.43.5:8080
@@ -42,8 +42,8 @@ if errorlevel 1 goto :fail
 copy /y "app\build\outputs\apk\debug\app-debug.apk" "%ROOT%\..\二手交易平台.apk" >nul
 popd
 
-echo [done] APK: %ROOT%\..\二手交易平台.apk
-echo [tip] app has a "server address" page: Me - server address, no need to rebuild after IP changes.
+echo [done] APK written to %ROOT%\..\二手交易平台.apk
+echo [tip] app has Me - Server address, so a changed IP does not need a rebuild.
 exit /b 0
 
 :fail
