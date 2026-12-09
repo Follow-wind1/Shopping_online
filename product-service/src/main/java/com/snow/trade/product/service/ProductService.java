@@ -260,6 +260,27 @@ public class ProductService {
         return Dtos.ProductView.of(p, sourceOrderId(id));
     }
 
+    /** 管理台：按状态与关键字列出商品（status 为 null 时返回全部）。 */
+    public List<Dtos.ProductView> manage(Integer status, String keyword) {
+        String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+        return products.findForAdmin(status, kw, PageRequest.of(0, 100)).stream()
+                .map(p -> Dtos.ProductView.of(p, sourceOrderId(p.getId()))).toList();
+    }
+
+    /** 管理员恢复上架（把强制下架的商品改回在售）。 */
+    @Transactional
+    public Dtos.ProductView restore(Long id) {
+        Product p = products.findByIdAndDeletedFalse(id).orElseThrow(() -> new BizException(404, "商品不存在"));
+        if (p.getStatus() == null || p.getStatus() != 2) {
+            throw new BizException(400, "只有已下架的商品可以恢复上架");
+        }
+        p.setStatus(1);
+        p.setRejectReason(null);
+        p.setUpdatedAt(LocalDateTime.now());
+        products.save(p);
+        return Dtos.ProductView.of(p, sourceOrderId(id));
+    }
+
     /** 管理员强制下架违规商品。 */
     @Transactional
     public Dtos.ProductView forceOffShelf(Long id, String reason) {

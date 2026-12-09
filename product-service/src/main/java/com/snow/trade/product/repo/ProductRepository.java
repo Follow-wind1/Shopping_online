@@ -4,6 +4,7 @@ import com.snow.trade.product.entity.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +15,13 @@ import java.util.Optional;
 public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
 
     Optional<Product> findByIdAndDeletedFalse(Long id);
+
+    /** 管理台：按状态 / 标题关键字列出商品（status 传 null 表示全部）。 */
+    @Query("select p from Product p where p.deleted = false "
+            + "and (:status is null or p.status = :status) "
+            + "and (:kw is null or lower(p.title) like lower(concat('%', :kw, '%'))) "
+            + "order by p.id desc")
+    List<Product> findForAdmin(@Param("status") Integer status, @Param("kw") String kw, Pageable pageable);
 
     List<Product> findBySellerIdAndDeletedFalseOrderByIdDesc(Long sellerId);
 

@@ -27,10 +27,23 @@ public class AdminProductController {
         return ApiResult.ok(productService.pending());
     }
 
+    @GetMapping("/manage")
+    public ApiResult<List<Dtos.ProductView>> manage(@RequestParam(required = false) Integer status,
+                                                    @RequestParam(required = false) String keyword) {
+        UserContext.requireAdmin();
+        return ApiResult.ok(productService.manage(status, keyword));
+    }
+
     @PostMapping("/{id}/audit")
     public ApiResult<Dtos.ProductView> audit(@PathVariable Long id, @RequestBody Dtos.AuditReq req) {
         UserContext.requireAdmin();
         return ApiResult.ok(productService.audit(id, req));
+    }
+
+    @PostMapping("/{id}/restore")
+    public ApiResult<Dtos.ProductView> restore(@PathVariable Long id) {
+        UserContext.requireAdmin();
+        return ApiResult.ok(productService.restore(id));
     }
 
     @PostMapping("/{id}/offshelf")
