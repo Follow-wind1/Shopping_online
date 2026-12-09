@@ -97,6 +97,40 @@ export async function del(path) {
 }
 
 /** 上传图片或视频，返回可直接访问的地址 */
+/**
+ * 上传前把图片压到最长边 1600px、JPEG 0.82。
+ * 手机相册动辄 3~8MB，压缩后一般 150~400KB，热点上传也快。
+ * 非图片、已经是小图、浏览器不支持 canvas 时原样返回。
+ */
+export async function compressImage(file, maxSide = 1600, quality = 0.82) {
+  try {
+    if (!file.type || !file.type.startsWith('image/')) return file
+    if (file.type === 'image/gif') return file
+    if (file.size <= 600 * 1024) return file
+    const bmp = await new Promise((resolve, reject) => {
+      const img = new Image()
+      const url = URL.createObjectURL(file)
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img) }
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败')) }
+      img.src = url
+    })
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+    const w = Math.round(bmp.width * scale)
+    const h = Math.round(bmp.height * scale)
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(bmp, 0, 0, w, h)
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality))
+    if (!blob || blob.size >= file.size) return file
+    const name = (file.name || 'image').replace(/\.[^.]+$/, '') + '.jpg'
+    return new File([blob], name, { type: 'image/jpeg' })
+  } catch (e) {
+    return file
+  }
+}
+
 export async function upload(file) {
   const fd = new FormData()
   fd.append('file', file)

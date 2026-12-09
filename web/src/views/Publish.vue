@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { get, mediaUrl, post, put, toast, upload } from '../api'
+import { get, mediaUrl, post, put, toast, upload, compressImage } from '../api'
 import { state, isAdmin } from '../store'
 
 const route = useRoute()
@@ -42,6 +42,12 @@ async function loadTraceOrders() {
   }
 }
 
+const brokenImgs = ref([])
+function imgError(u) {
+  if (!brokenImgs.value.includes(u)) brokenImgs.value.push(u)
+  toast('这张图加载失败，请删除后重新上传')
+}
+
 function pickImages(e) {
   const files = Array.from(e.target.files || [])
   files.forEach(async (f) => {
@@ -51,7 +57,7 @@ function pickImages(e) {
     }
     uploading.value = true
     try {
-      const url = await upload(f)
+      const url = await upload(await compressImage(f))
       form.images.push(url)
     } catch (err) {
       toast(err.message)
@@ -164,7 +170,7 @@ onMounted(async () => {
       <h3>图片与视频</h3>
       <div class="uploader">
         <div v-for="(u, i) in form.images" :key="u + i" class="cell">
-          <img :src="mediaUrl(u)" />
+          <img :src="mediaUrl(u)" @error="imgError(u)" />
           <span class="del" @click="form.images.splice(i, 1)">✕</span>
         </div>
         <label v-if="form.images.length < 9" class="cell">
