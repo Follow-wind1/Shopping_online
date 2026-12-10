@@ -67,3 +67,8 @@ docs/设计规格说明书*
 # 前端构建产物（源码入库，产物不入库）
 web/dist/
 uploads/
+
+# ===== 测试产物 =====
+reports/
+__pycache__/
+*.pyc

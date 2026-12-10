@@ -197,6 +197,28 @@ adb install -r mobilendroidppuild\outputspk\debugpp-debug.apk
 | seller01 / seller02 | 123456 | 企业卖家 |
 | buyer01 | 123456 | 普通用户 |
 
+## 自动化测试（可现场演示）
+
+一键跑完整接口自动化冒烟，并自动生成可视化报告：
+
+1. 先启动服务：双击 `scripts/start-server.bat`（8 个服务，等待终端出现 8 行 `pid ... port ...`）；
+2. 再双击 `scripts/run-test.bat`：脚本会经网关执行 27 项断言（登录鉴权、商品浏览、上传与发布、
+   交易主链路、售后、聊天、管理端），跑完自动用浏览器打开 `reports/smoke-report.html`。
+
+报告长这样：绿色横幅显示“全部 27 项断言通过”，四张卡片给出总数/通过/失败/通过率，
+下面按 7 个测试组逐条列出 PASS/FAIL（失败项会标红并给出后端返回的 message）。
+命令行窗口同时打印同样的 `[PASS] / [FAIL]` 行，两屏对照讲解即可。
+
+也可以手动执行、指定别的后端地址：
+
+```bash
+python scripts/smoke.py                                  # 默认 http://127.0.0.1:8080
+python scripts/smoke.py http://192.168.1.20:8080         # 手机/局域网
+python scripts/smoke.py --html reports/smoke-report.html # 额外产出 HTML 报告
+```
+
+退出码为 0 表示全部通过，可直接接入 CI；失败时退出码为 1。
+
 ## 里程碑
 
 - M1 后端多模块骨架与网关路由

@@ -5,19 +5,33 @@
 用法：
     python scripts/smoke.py                       # 默认 http://127.0.0.1:8080
     python scripts/smoke.py http://10.0.0.5:8080
+    python scripts/smoke.py --html reports/smoke-report.html
+                                                  # 额外生成可视化报告并可用浏览器打开
 
 前置：MySQL 已建库、8 个服务已启动（scripts/start-server.bat），种子账号密码 123456。
 成功时退出码 0，任一断言失败退出码 1。
 """
+import html
 import json
+import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8080'
+ARGS = [a for a in sys.argv[1:]]
+HTML_OUT = None
+if '--html' in ARGS:
+    i = ARGS.index('--html')
+    HTML_OUT = ARGS[i + 1] if i + 1 < len(ARGS) else 'smoke-report.html'
+    del ARGS[i:i + 2]
+BASE = ARGS[0] if ARGS else 'http://127.0.0.1:8080'
 PASSWORD = '123456'
 FAILS = []
 CHECKS = 0
+RESULTS = []      # [(分组, 名称, 是否通过, 详情)]
+GROUP = ['']      # 当前分组
+START_TS = time.time()
 
 
 def call(method, path, body=None, token=None, timeout=20):
@@ -68,7 +82,9 @@ def upload(token, filename='smoke.png'):
 def check(name, cond, detail=''):
     global CHECKS
     CHECKS += 1
-    if cond:
+    ok = bool(cond)
+    RESULTS.append((GROUP[0], name, ok, '' if ok else str(detail)))
+    if ok:
         print('  [PASS] %s' % name)
     else:
         print('  [FAIL] %s %s' % (name, detail))
@@ -83,6 +99,7 @@ def login(user):
 
 
 def section(title):
+    GROUP[0] = title
     print('\n== %s ==' % title)
 
 
@@ -180,9 +197,20 @@ def main():
     print('\n共 %d 项检查，失败 %d 项' % (CHECKS, len(FAILS)))
     if FAILS:
         print('失败项：' + '、'.join(FAILS))
+        _write_html()
         return 1
     print('全部通过')
+    _write_html()
     return 0
+
+
+def _write_html():
+    """把结果交给 scripts/smoke_html.py 生成可视化报告（无第三方依赖）。"""
+    if not HTML_OUT:
+        return
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import smoke_html
+    smoke_html.write(HTML_OUT, BASE, RESULTS, FAILS, CHECKS, START_TS)
 
 
 if __name__ == '__main__':
