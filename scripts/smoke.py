@@ -33,6 +33,38 @@ def call(method, path, body=None, token=None, timeout=20):
         return {'code': e.code, 'message': 'HTTP ' + str(e.code)}
 
 
+# 1x1 透明 PNG，用于冒烟测试上传
+PNG_1PX = bytes.fromhex(
+    '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489'
+    '0000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082')
+CRLF = chr(13) + chr(10)
+
+
+def upload(token, filename='smoke.png'):
+    """以 multipart/form-data 上传一张图片，返回 /uploads/xxx.png 或 None。"""
+    boundary = '----smokeboundary%d' % int(__import__('time').time() * 1000)
+    head = '--' + boundary + CRLF
+    disp = 'Content-Disposition: form-data; name="file"; filename="' + filename + '"' + CRLF
+    parts = [
+        head.encode(),
+        disp.encode(),
+        b'Content-Type: image/png' + CRLF.encode(),
+        CRLF.encode(),
+        PNG_1PX,
+        (CRLF + '--' + boundary + '--' + CRLF).encode(),
+    ]
+    req = urllib.request.Request(BASE + '/api/product/upload', data=b''.join(parts), method='POST')
+    req.add_header('Content-Type', 'multipart/form-data; boundary=' + boundary)
+    if token:
+        req.add_header('Authorization', 'Bearer ' + token)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            r = json.loads(resp.read().decode('utf-8'))
+            return r['data']['url'] if r.get('code') == 0 else None
+    except urllib.error.HTTPError:
+        return None
+
+
 def check(name, cond, detail=''):
     global CHECKS
     CHECKS += 1
@@ -71,10 +103,13 @@ def main():
 
     section('卖家上架 → 管理员审核')
     admin, _ = login('admin')
+    img = upload(seller)
+    check('卖家可上传商品图片', img is not None and img.startswith('/uploads/'), img)
     r = call('POST', '/api/product', {
         'title': '冒烟测试商品 %s' % str(int(__import__('time').time())),
         'description': '自动化冒烟测试创建，可忽略。',
-        'category': '数码', 'price': 88.00, 'itemCondition': 2, 'type': 1, 'stock': 5, 'coverUrl': ''
+        'category': '数码', 'price': 88.00, 'itemCondition': 2, 'type': 1, 'stock': 5,
+        'images': [img], 'tags': ['数码', '电脑']
     }, seller)
     check('企业卖家可提交企业商品（待审核）', r.get('code') == 0 and r['data']['status'] == 0, r.get('message'))
     product = r['data']

@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { get, mediaUrl, toast } from '../api'
 import ProductCard from '../components/ProductCard.vue'
 
@@ -91,6 +92,15 @@ function clearSearch() {
 }
 
 onMounted(() => {
+  // 支持 #/buy?keyword=书&tag=图书&condition=used 直接带条件进入（便于分享/演示）
+  const q = useRoute().query
+  if (q.keyword) {
+    keyword.value = String(q.keyword)
+    searched.value = true
+  }
+  if (q.tag) activeTag.value = String(q.tag)
+  if (q.condition) filters.condition = String(q.condition)
+  if (q.sort) filters.sort = String(q.sort)
   loadTags()
   load()
 })
