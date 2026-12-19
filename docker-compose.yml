@@ -1,0 +1,222 @@
+name: shopping-online
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_root_password}
+      MYSQL_DATABASE: trade_user
+      MYSQL_USER: ${DB_USER:-trade_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change_app_password}
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks: [shop]
+
+  user-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { SERVICE_MODULE: user-service, SERVICE_PORT: 8081 }
+    restart: unless-stopped
+    environment: &mysql-app-env
+      DB_URL: jdbc:mysql://mysql:3306/trade_user?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USER: ${DB_USER:-trade_app}
+      DB_PASSWORD: ${DB_PASSWORD:-change_app_password}
+      JWT_SECRET: ${JWT_SECRET:-replace_with_a_random_secret_at_least_32_characters}
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8081'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 45s
+    networks: [shop]
+
+  product-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { SERVICE_MODULE: product-service, SERVICE_PORT: 8082 }
+    restart: unless-stopped
+    environment:
+      <<: *mysql-app-env
+      DB_URL: jdbc:mysql://mysql:3306/trade_product?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      ORDER_SERVICE_URL: http://order-service:8083
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8082'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 45s
+    networks: [shop]
+
+  order-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { SERVICE_MODULE: order-service, SERVICE_PORT: 8083 }
+    restart: unless-stopped
+    environment:
+      <<: *mysql-app-env
+      DB_URL: jdbc:mysql://mysql:3306/trade_order?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      PRODUCT_SERVICE_URL: http://product-service:8082
+      PAYMENT_SERVICE_URL: http://payment-service:8084
+      LOGISTICS_SERVICE_URL: http://logistics-service:8085
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8083'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 45s
+    networks: [shop]
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { SERVICE_MODULE: payment-service, SERVICE_PORT: 8084 }
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-replace_with_a_random_secret_at_least_32_characters}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8084'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 45s
+    networks: [shop]
+
+  logistics-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { SERVICE_MODULE: logistics-service, SERVICE_PORT: 8085 }
+    restart: unless-stopped
+    environment:
+      <<: *mysql-app-env
+      DB_URL: jdbc:mysql://mysql:3306/trade_order?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      ORDER_SERVICE_URL: http://order-service:8083
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8085'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 45s
+    networks: [shop]
+
+  aftersale-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { SERVICE_MODULE: aftersale-service, SERVICE_PORT: 8086 }
+    restart: unless-stopped
+    environment:
+      <<: *mysql-app-env
+      DB_URL: jdbc:mysql://mysql:3306/trade_aftersale?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      ORDER_SERVICE_URL: http://order-service:8083
+      PAYMENT_SERVICE_URL: http://payment-service:8084
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8086'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 45s
+    networks: [shop]
+
+  chat-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { SERVICE_MODULE: chat-service, SERVICE_PORT: 8087 }
+    restart: unless-stopped
+    environment:
+      <<: *mysql-app-env
+      DB_URL: jdbc:mysql://mysql:3306/trade_chat?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8087'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 45s
+    networks: [shop]
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { SERVICE_MODULE: gateway, SERVICE_PORT: 8080 }
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-replace_with_a_random_secret_at_least_32_characters}
+      USER_SERVICE_URL: http://user-service:8081
+      PRODUCT_SERVICE_URL: http://product-service:8082
+      ORDER_SERVICE_URL: http://order-service:8083
+      PAYMENT_SERVICE_URL: http://payment-service:8084
+      LOGISTICS_SERVICE_URL: http://logistics-service:8085
+      AFTERSALE_SERVICE_URL: http://aftersale-service:8086
+      CHAT_SERVICE_URL: http://chat-service:8087
+    ports:
+      - "8080:8080"
+    depends_on:
+      user-service: { condition: service_healthy }
+      product-service: { condition: service_healthy }
+      order-service: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+      logistics-service: { condition: service_healthy }
+      aftersale-service: { condition: service_healthy }
+      chat-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8080'"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 45s
+    networks: [shop]
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8088:80"
+    depends_on:
+      gateway: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks: [shop]
+
+volumes:
+  mysql_data:
+  uploads_data:
+
+networks:
+  shop:
+    driver: bridge

@@ -105,7 +105,7 @@ public class OrderService {
     @Transactional
     public Dtos.OrderView pay(Long orderId) {
         Long buyer = UserContext.requireUserId();
-        Order o = orders.findByIdAndBuyerId(orderId, buyer).orElseThrow(() -> new BizException(404, "订单不存在"));
+        Order o = orders.findByIdAndBuyerIdForUpdate(orderId, buyer).orElseThrow(() -> new BizException(404, "订单不存在"));
         if (o.getStatus() != 0) {
             throw new BizException(400, "订单不是待付款状态");
         }
@@ -134,7 +134,7 @@ public class OrderService {
     @Transactional
     public Dtos.OrderView cancel(Long orderId) {
         Long buyer = UserContext.requireUserId();
-        Order o = orders.findByIdAndBuyerId(orderId, buyer).orElseThrow(() -> new BizException(404, "订单不存在"));
+        Order o = orders.findByIdAndBuyerIdForUpdate(orderId, buyer).orElseThrow(() -> new BizException(404, "订单不存在"));
         if (o.getStatus() != 0 && o.getStatus() != 1) {
             throw new BizException(400, "当前状态不可撤销");
         }

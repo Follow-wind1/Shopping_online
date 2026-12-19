@@ -140,12 +140,15 @@ public class AftersaleService {
 
     private void markOrder(Long orderId, String action) {
         try {
-            orderClient.post()
+            Map response = orderClient.post()
                     .uri(uri -> uri.path("/api/order/internal/" + orderId + "/aftersale")
                             .queryParam("action", action).build())
-                    .retrieve().toBodilessEntity().block();
-        } catch (Exception ignored) {
-            // 订单侧状态稍后可人工对齐
+                    .retrieve().bodyToMono(Map.class).block();
+            requireSuccess(response, "订单状态更新");
+        } catch (BizException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BizException(503, "订单服务暂不可用，售后状态未更新");
         }
     }
 
@@ -154,12 +157,36 @@ public class AftersaleService {
             Map<String, Object> body = new java.util.LinkedHashMap<>();
             body.put("orderId", r.getOrderId());
             body.put("amount", r.getAmount() == null ? BigDecimal.ZERO : r.getAmount());
-            payClient.post().uri("/api/pay/platform/refund")
+            Map response = payClient.post().uri("/api/pay/platform/refund")
                     .bodyValue(body)
-                    .retrieve().toBodilessEntity().block();
-        } catch (Exception ignored) {
-            // 退款通道不可用时保留判定结果，后续可重试
+                    .retrieve().bodyToMono(Map.class).block();
+            Map data = requireSuccess(response, "退款");
+            if (!Boolean.TRUE.equals(data.get("success"))) {
+                throw new BizException(400, "退款服务未确认退款成功");
+            }
+        } catch (BizException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BizException(503, "退款服务暂不可用，售后申请未标记为已退款");
         }
+    }
+
+    private Map requireSuccess(Map response, String operation) {
+        if (response == null) {
+            throw new BizException(503, operation + "服务返回为空");
+        }
+        Object code = response.get("code");
+        if (code instanceof Number number && number.intValue() != 0) {
+            throw new BizException(number.intValue(), String.valueOf(response.getOrDefault("message", operation + "失败")));
+        }
+        Object data = response.get("data");
+        if (data == null) {
+            return Map.of();
+        }
+        if (!(data instanceof Map map)) {
+            throw new BizException(503, operation + "服务响应格式错误");
+        }
+        return map;
     }
 
     private Long toLong(Object o) {

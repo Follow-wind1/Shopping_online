@@ -36,6 +36,8 @@ public class PaymentClient {
             }
             Object data = resp.get("data");
             return data instanceof Map ? (Map<String, Object>) data : Map.of("success", false);
+        } catch (BizException e) {
+            throw e;
         } catch (Exception e) {
             throw new BizException(503, "支付服务暂不可用");
         }
@@ -46,12 +48,19 @@ public class PaymentClient {
             Map<String, Object> resp = client.post().uri("/api/pay/platform/refund")
                     .body(Map.of("orderId", orderId, "amount", amount))
                     .retrieve().body(Map.class);
-            if (resp != null) {
-                Object code = resp.get("code");
-                if (code instanceof Number && ((Number) code).intValue() != 0) {
-                    throw new BizException(400, String.valueOf(resp.getOrDefault("message", "退款失败")));
-                }
+            if (resp == null) {
+                throw new BizException(503, "退款服务返回为空");
             }
+            Object code = resp.get("code");
+            if (code instanceof Number && ((Number) code).intValue() != 0) {
+                throw new BizException(400, String.valueOf(resp.getOrDefault("message", "退款失败")));
+            }
+            Object data = resp.get("data");
+            if (!(data instanceof Map<?, ?> result) || !Boolean.TRUE.equals(result.get("success"))) {
+                throw new BizException(400, "退款未成功");
+            }
+        } catch (BizException e) {
+            throw e;
         } catch (Exception e) {
             throw new BizException(503, "退款服务暂不可用");
         }

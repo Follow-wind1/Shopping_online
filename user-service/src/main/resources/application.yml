@@ -30,7 +30,7 @@ management:
 
 trade:
   jwt:
-    secret: shopping-online-secret-key-for-jwt-2026-please-change
+    secret: ${JWT_SECRET:shopping-online-secret-key-for-jwt-2026-please-change}
     expire-minutes: 720
 
 logging:

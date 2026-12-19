@@ -167,6 +167,8 @@ def main():
     o = call('GET', '/api/order/%d' % order2['id'], token=buyer)
     check('申请售后后订单进入售后中', o['data']['status'] == 5)
     check('普通用户不能查看售后列表（403）', call('GET', '/api/aftersale/list', token=buyer).get('code') == 403)
+    check('普通用户不能确认退货（403）',
+          call('POST', '/api/aftersale/%d/confirm-return' % rid, {}, buyer).get('code') == 403)
     r = call('GET', '/api/aftersale/list?status=0', token=kefu)
     check('客服可见待处理工单', r.get('code') == 0 and any(x['id'] == rid for x in r['data']))
     r = call('POST', '/api/aftersale/%d/judge' % rid, {'decision': 'reject', 'remark': '商品描述与实物一致'}, kefu)

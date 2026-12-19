@@ -27,10 +27,11 @@ management:
 
 trade:
   jwt:
-    secret: shopping-online-secret-key-for-jwt-2026-please-change
+    secret: ${JWT_SECRET:shopping-online-secret-key-for-jwt-2026-please-change}
     expire-minutes: 720
   product-service-url: ${PRODUCT_SERVICE_URL:http://127.0.0.1:8082}
   payment-service-url: ${PAYMENT_SERVICE_URL:http://127.0.0.1:8084}
+  logistics-service-url: ${LOGISTICS_SERVICE_URL:http://127.0.0.1:8085}
 
 logging:
   level:

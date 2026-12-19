@@ -19,9 +19,10 @@ export async function loadMe() {
     return null
   }
   try {
-    state.user = await get('/api/user/auth/me')
+    state.user = await get('/api/user/auth/me', { timeoutMs: 4000 })
   } catch (e) {
-    setToken('')
+    // A network failure must not erase a valid session. The user can open the
+    // server settings page, change the address, and retry after reconnecting.
     state.user = null
   }
   state.ready = true
@@ -50,7 +51,16 @@ export function logout() {
 }
 
 /** 启动时先确定登录态，避免路由守卫误判 */
-export async function bootstrap() {
+let bootstrapPromise
+
+export function bootstrap() {
+  if (!bootstrapPromise) {
+    bootstrapPromise = bootstrapOnce()
+  }
+  return bootstrapPromise
+}
+
+async function bootstrapOnce() {
   if (import.meta.env.DEV) {
     const m = location.search.match(/[?&]demo=([^:&]+):([^&]+)/)
     if (m) {

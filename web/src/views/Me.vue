@@ -21,6 +21,10 @@ const tools = [
 ]
 
 function go(to) {
+  if (to === '/server') {
+    router.push(to)
+    return
+  }
   if (!user.value) {
     router.push({ path: '/login', query: { redirect: to } })
     return

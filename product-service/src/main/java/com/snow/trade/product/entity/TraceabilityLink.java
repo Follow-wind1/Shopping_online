@@ -9,7 +9,8 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "traceability_links", indexes = {
-        @Index(name = "uk_tl_product", columnList = "product_id", unique = true)
+        @Index(name = "uk_tl_product", columnList = "product_id", unique = true),
+        @Index(name = "uk_tl_source_order", columnList = "source_order_id", unique = true)
 })
 public class TraceabilityLink {
 
@@ -20,7 +21,7 @@ public class TraceabilityLink {
     @Column(name = "product_id", nullable = false, unique = true)
     private Long productId;
 
-    @Column(name = "source_order_id", nullable = false)
+    @Column(name = "source_order_id", nullable = false, unique = true)
     private Long sourceOrderId;
 
     @Column(name = "created_at", nullable = false)

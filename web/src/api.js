@@ -39,6 +39,21 @@ export function setToken(t) {
   else localStorage.removeItem(TOKEN_KEY)
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } catch (e) {
+    if (e?.name === 'AbortError') {
+      throw new Error('连接超时，请检查网络和服务器地址')
+    }
+    throw e
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** 把后端返回的相对地址补全：/uploads/** 走后端，/demo/** 是内置示例图 */
 export function mediaUrl(u) {
   if (!u) return ''
@@ -72,20 +87,20 @@ function headers(json = true) {
   return h
 }
 
-export async function get(path) {
-  return handle(await fetch(getApiBase() + path, { headers: headers(false) }))
+export async function get(path, options = {}) {
+  return handle(await fetchWithTimeout(getApiBase() + path, { headers: headers(false) }, options.timeoutMs))
 }
 
-export async function post(path, body) {
-  return handle(await fetch(getApiBase() + path, {
+export async function post(path, body, options = {}) {
+  return handle(await fetchWithTimeout(getApiBase() + path, {
     method: 'POST',
-    headers: headers(),
+    headers: { ...headers(), ...(options.headers || {}) },
     body: body === undefined ? '{}' : JSON.stringify(body)
-  }))
+  }, options.timeoutMs))
 }
 
 export async function put(path, body) {
-  return handle(await fetch(getApiBase() + path, {
+  return handle(await fetchWithTimeout(getApiBase() + path, {
     method: 'PUT',
     headers: headers(),
     body: body === undefined ? '{}' : JSON.stringify(body)
@@ -93,7 +108,7 @@ export async function put(path, body) {
 }
 
 export async function del(path) {
-  return handle(await fetch(getApiBase() + path, { method: 'DELETE', headers: headers(false) }))
+  return handle(await fetchWithTimeout(getApiBase() + path, { method: 'DELETE', headers: headers(false) }))
 }
 
 /** 上传图片或视频，返回可直接访问的地址 */
@@ -134,11 +149,11 @@ export async function compressImage(file, maxSide = 1600, quality = 0.82) {
 export async function upload(file) {
   const fd = new FormData()
   fd.append('file', file)
-  const resp = await fetch(getApiBase() + '/api/product/upload', {
+  const resp = await fetchWithTimeout(getApiBase() + '/api/product/upload', {
     method: 'POST',
     headers: headers(false),
     body: fd
-  })
+  }, 90000)
   const data = await handle(resp)
   return data.url
 }

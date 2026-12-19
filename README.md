@@ -1,230 +1,94 @@
-# Shopping_online · 支持订单溯源的二手交易平台
+# 在线二手交易平台
 
-软件工程课程实践项目：一个支持「订单溯源」的二手交易平台，采用微服务架构 + MySQL 关系模型，同时提供 Web 端与可安装的安卓 App。
+软件工程课程实践项目。系统以“支持订单溯源的二手交易平台”为业务背景，包含 Vue 3 前端、Spring Boot 微服务、统一 API 网关和 MySQL。项目也提供 Capacitor Android 壳工程。
 
-## 一、架构总览
+## 当前架构
 
-```
-        ┌──────────────┐        ┌───────────────────┐
-        │  Web (Vue3)  │        │  Android (Capacitor)│
-        └──────┬───────┘        └─────────┬─────────┘
-               │        HTTP /api/**      │
-               └────────────┬─────────────┘
-                            ▼
-                    ┌───────────────┐
-                    │ API 网关 :8080 │  鉴权、路由、限流、跨域
-                    └───────┬───────┘
-        ┌───────────┬───────┼────────┬──────────┬───────────┐
-        ▼           ▼       ▼        ▼          ▼           ▼
-   用户服务     商品服务  订单服务  支付服务  物流服务    售后/聊天服务
-   :8081       :8082    :8083    :8084     :8085      :8086/:8087
-        │           │       │        │          │           │
-        └───────────┴───────┴────────┴──────────┴───────────┘
-                            ▼
-              MySQL（按服务分 schema）· 逻辑外键
+```text
+Web 浏览器 ──> Nginx 静态站点 :8088 ──> API 网关 :8080 ──> 七个业务服务
+Android App ────────────────────────────> API 网关 :8080
+                                                     │
+                                MySQL 五个 schema ────┘
 ```
 
-### 服务划分
+| 服务 | 端口 | 主要职责 | 数据存储 |
+|---|---:|---|---|
+| gateway | 8080 | API 转发、JWT 校验、跨域 | 无 |
+| user-service | 8081 | 用户、地址、卖家申请与后台用户管理 | `trade_user` |
+| product-service | 8082 | 商品、审核、图片上传、评价与溯源关联 | `trade_product` |
+| order-service | 8083 | 订单、库存联动、支付记录、订单状态与物流信息 | `trade_order` |
+| payment-service | 8084 | 课程演示用模拟支付和退款 | 进程内存 |
+| logistics-service | 8085 | 物流单与轨迹 | `trade_order` |
+| aftersale-service | 8086 | 售后申请和判定 | `trade_aftersale` |
+| chat-service | 8087 | 会话和消息 | `trade_chat` |
 
-| 服务 | 端口 | 职责 | 数据归属 |
-|---|---|---|---|
-| gateway | 8080 | 统一入口、JWT 校验、路由、限流 | — |
-| user-service | 8081 | 注册登录、账号资料、收货地址、收藏、企业卖家申请与审核 | trade_user |
-| product-service | 8082 | 商品上架/下架、搜索、详情与评价读取、溯源校验与关联维护 | trade_product |
-| order-service | 8083 | 创建订单（地址快照、库存锁定）、撤销、订单查询、确认收货、评价、售出订单管理 | trade_order |
-| payment-service | 8084 | 发起支付、接收支付结果、退款、支付记录维护 | trade_order |
-| logistics-service | 8085 | 快递单号登记、物流状态更新、轨迹查询 | trade_order |
-| aftersale-service | 8086 | 售后申请、客服判定、退款执行、售后取证 | trade_aftersale |
-| chat-service | 8087 | 会话创建、消息收发、按商品或订单查询会话 | trade_chat |
+商品、订单、售后和物流服务通过 HTTP 调用协作。服务使用独立进程和 API，但物流数据与订单数据共用 `trade_order` schema。支付服务是内存模拟器，重启后支付平台记录会清空。图片文件存放在 `uploads` 目录。代码中尚未接入 Nacos、Redis、RabbitMQ、MinIO、OpenFeign、Sentinel 或 Kubernetes。
 
-### 角色
+## 使用 Docker Compose 启动
 
-| 角色 | role | 能做什么 |
-|---|---|---|
-| 普通用户 | 0 | 买卖商品、下单支付、售后、聊天 |
-| 企业卖家 | 1 | 普通用户能力 + 上架企业商品 |
-| 平台客服 | 2 | 售后工单、查看订单与聊天记录、判定退款 |
-| 平台管理员 | 3 | 审核企业卖家申请、审核商品上架、强制下架、查看用户 |
+需要安装 Docker Desktop 并启用 Docker Compose。首次运行会构建八个 Java 服务和前端镜像，下载 MySQL 镜像，初次构建需要一些时间。
 
-## 二、目录结构
-
-```
-Shopping_online/
-├─ scripts/             启停脚本（start-server / stop-server / status）
-├─ mobile/              Capacitor 安卓壳工程（当前为自检页，后续接入 web 构建产物）
-├─ gateway/             网关（待建）
-├─ user-service/        用户服务（待建）
-├─ product-service/     商品服务（待建）
-├─ order-service/       订单服务（待建）
-├─ payment-service/     支付服务（待建）
-├─ logistics-service/   物流服务（待建）
-├─ aftersale-service/   售后客服服务（待建）
-├─ chat-service/        聊天服务（待建）
-├─ common/              公共 DTO / 异常 / 工具（待建）
-└─ web/                 前端 Vue 3（待建）
+```powershell
+Copy-Item .env.example .env
+# 编辑 .env，修改数据库密码和 JWT_SECRET
+docker compose up --build -d
+docker compose ps
 ```
 
-> 本仓库只放代码与脚本；需求文档、设计文档、UML 工程等资料不进仓库。
+- Web 前端：`http://localhost:8088`
+- API 网关：`http://localhost:8080`
+- 首次启动会自动创建五个数据库 schema 和演示账号。演示账号密码均为 `123456`。
+- MySQL 数据和上传文件保存在 Docker 命名卷中。停止服务使用 `docker compose down`。删除数据库和上传文件使用 `docker compose down -v`。
 
-## 三、本地运行
+同一 Wi-Fi 或手机热点下的手机可以打开 `http://<电脑局域网 IPv4 地址>:8088` 使用 Web 前端。Android App 的服务器地址填写 `http://<电脑局域网 IPv4 地址>:8080`。手机热点重新开启后，若电脑获得了新地址，在 App 登录页打开“打不开、连不上？点这里设置服务器地址”，或进入“我的 - 服务器地址”，更新为新的 IP 并测试连接。服务器设置页面在网络不可用和未登录时也能打开。电脑可在 PowerShell 执行 `ipconfig` 查看连接手机热点的无线网卡 IPv4 地址。Windows 防火墙需要允许入站 TCP 8080 和 8088。
 
-### 1. 环境要求
+Compose 对外发布网关和前端端口，微服务端口和 MySQL 端口仅供 Compose 网络内部访问。演示用账号和本地密钥不适合公网部署。
 
-| 组件 | 版本 | 说明 |
-|---|---|---|
-| JDK | 17（后端）/ 21（安卓构建） | 后端用 17；Capacitor 7 的安卓库要求 21 |
-| Node.js | 20+ | 前端与 Capacitor |
-| MySQL | 8.0 | 已注册为 Windows 服务 `MySQL80` |
-| Android SDK | platform 35 + build-tools 35.0.0 | 出 APK 用 |
-| Gradle | 8.13 | 后端与安卓构建 |
+## 本地开发
 
-### 2. 启动后端
+### 后端
 
-```bat
-scripts\start-server.bat    :: 启动全部服务（先检查 MySQL，再逐个拉起并做健康检查）
-scripts\status.bat          :: 查看端口与 /actuator/health
-scripts\stop-server.bat     :: 按 PID 停止全部服务
-```
+需要 JDK 17、Gradle 8.x 和 MySQL 8。创建 `trade_user`、`trade_product`、`trade_order`、`trade_aftersale`、`trade_chat` 五个 schema，并配置各服务的 `DB_URL`、`DB_USER`、`DB_PASSWORD` 环境变量。Windows 下可运行 `scripts\start-server.bat`、`scripts\status.bat` 与 `scripts\stop-server.bat` 管理服务。脚本使用 `scripts\services.txt` 中列出的服务 JAR 路径。
 
-服务清单写在 `scripts/services.txt`，每行一个：`服务名|端口|jar:相对路径`。后端模块落地后填进去即可。
+服务支持环境变量覆盖数据库连接、JWT 密钥以及跨服务 URL。Docker 环境通过 Compose 服务名通信，本地进程默认连接 `127.0.0.1`。
 
-启动完成后脚本会打印**局域网地址**，手机与电脑在同一网络（含手机热点）时用这个地址访问。
+### Web 前端
 
-### 3. 打包安卓 App
+需要 Node.js 20 或更高版本。
 
-```bat
-cd mobile
-双击 打包APK.bat
-```
-
-产物：`mobile/android/app/build/outputs/apk/debug/app-debug.apk`；手机连上 USB 调试时会自动安装并启动。
-
-如果手机与电脑不方便同网，可用 USB 兜底：
-
-```bat
-adb reverse tcp:8080 tcp:8080
-:: App 里的服务器地址填 http://localhost:8080
-```
-
-### 4. 演示网络方案
-
-| 场景 | 做法 |
-|---|---|
-| 教室/宿舍同一 Wi-Fi | 手机填 `http://<电脑局域网IP>:8080` |
-| 手机开热点、电脑连热点 | 同上（电脑会拿到 192.168.x.x，`status.bat` 里有打印） |
-| 需要外网访问 | 内网穿透（cloudflared / cpolar 等），只映射网关 8080 一个端口 |
-
-## 四、开发约定
-
-- 提交信息：`feat(user): 注册登录与 JWT 签发`、`fix(order): 修复重复提交`、`chore(ci): 接入构建流水线`
-- 分支：`main` 保持可运行；功能在 `feat/xxx` 分支开发后合并
-- 每个服务独立模块、独立端口、独立数据 schema；**跨服务只存对方主键，不建物理外键**
-- 敏感配置走环境变量或 `application-local.yml`（已在 `.gitignore` 中排除）
-
-## 五、进度
-
-- [x] 环境准备：JDK 17/21、Android SDK、Gradle、MySQL
-- [x] 需求与设计文档（在仓库外）
-- [x] 安卓壳工程跑通（可打包、可安装）
-- [x] 启停脚本
-- [ ] 后端服务骨架
-- [ ] 前端 Vue 工程
-- [ ] 各业务用例实现
-
-## 数据库初始化（MySQL 8）
-
-五个 schema 按服务划分，服务之间只存逻辑外键：
-
-```sql
-CREATE DATABASE trade_user      DEFAULT CHARACTER SET utf8mb4;
-CREATE DATABASE trade_product   DEFAULT CHARACTER SET utf8mb4;
-CREATE DATABASE trade_order     DEFAULT CHARACTER SET utf8mb4;
-CREATE DATABASE trade_aftersale DEFAULT CHARACTER SET utf8mb4;
-CREATE DATABASE trade_chat      DEFAULT CHARACTER SET utf8mb4;
-
-CREATE USER 'trade_app'@'localhost' IDENTIFIED BY 'Trade@2026';
-GRANT ALL PRIVILEGES ON trade_user.*      TO 'trade_app'@'localhost';
-GRANT ALL PRIVILEGES ON trade_product.*   TO 'trade_app'@'localhost';
-GRANT ALL PRIVILEGES ON trade_order.*     TO 'trade_app'@'localhost';
-GRANT ALL PRIVILEGES ON trade_aftersale.* TO 'trade_app'@'localhost';
-GRANT ALL PRIVILEGES ON trade_chat.*      TO 'trade_app'@'localhost';
-FLUSH PRIVILEGES;
-```
-
-连接串写在各服务 `application.yml`，可用环境变量覆盖：`DB_URL`、`DB_USER`、`DB_PASSWORD`、`DB_DRIVER`、`DB_DIALECT`
-（开发期未装 MySQL 时也可改用 H2：把驱动换回 `org.h2.Driver`、方言换回 `org.hibernate.dialect.H2Dialect`）。
-
-## 前端（web/）
-
-Vue 3 + Vite，纯手写样式（无 UI 框架），开发时 `/api` 由 Vite 代理到网关 8080。
-
-```bash
+```powershell
 cd web
-npm install
-npm run dev        # http://localhost:5173
-npm run build      # 产物在 web/dist
+npm ci
+npm run dev
+npm run build
 ```
 
-页面：首页（搜索/筛选/分页）、商品详情（溯源标识、评价、下单、联系卖家）、登录注册、
-我的订单、订单详情（支付/撤销/发货/确认收货/评价/申请售后/物流轨迹）、卖家中心、发布商品、
-个人中心（资料/改密/地址簿/企业卖家申请）、消息与聊天、售后工作台（客服）、管理台（管理员）。
+Vite 开发服务器运行在 `http://localhost:5173`，并把 `/api` 和 `/uploads` 转发到本机网关 `8080`。
 
-开发环境下支持 `?demo=用户名:密码` 自动登录，例如
-`http://localhost:5173/?demo=buyer01:123456#/orders`（生产构建不包含该入口）。
+### Android App
 
-## 移动端（mobile/）
+`mobile` 是 Capacitor Android 壳工程，加载 Web 构建产物。Windows 环境需按 `scripts\build-apk.bat` 配置的路径准备 JDK 21、Android SDK 与 Gradle 8.13。脚本会自动探测电脑局域网 IPv4，也可以显式传入服务器地址。IP 变化后可在 App 设置页修改，无需重新安装。
 
-Capacitor 7 壳工程，直接加载 `web/dist` 的同一套页面，App ID `com.snow.trade`。
-
-```bat
-scriptsuild-apk.bat                       :: 默认 API 指向 http://10.111.188.97:8080
-scriptsuild-apk.bat http://192.168.1.7:8080
-adb install -r mobilendroidppuild\outputspk\debugpp-debug.apk
+```powershell
+scripts\build-apk.bat
+scripts\build-apk.bat http://192.168.1.20:8080
 ```
 
-说明：
-- 需要 JDK 21（Capacitor 7 的安卓库要求）与本地 Gradle 8.13，脚本里已写死路径；
-- `mobile/android/local.properties` 记录本机 SDK 路径（不入库）；
-- 清单开启了 `usesCleartextTraffic`，允许真机访问局域网内的 http 网关；
-- 手机与电脑需在同一网络（可开热点让电脑连手机），网关 8080 对外，其余端口仅回环。
+## 自动化检查
 
-## 演示账号
+服务运行后可以经网关执行接口冒烟流程。脚本会检查登录授权、商品发布与浏览、订单、支付、售后、聊天和管理端等核心路径，并可生成 HTML 结果页。
 
-| 账号 | 密码 | 角色 |
-| --- | --- | --- |
-| admin | 123456 | 平台管理员（商品审核、企业卖家审核、用户封禁） |
-| kefu | 123456 | 平台客服（售后工作台） |
-| seller01 / seller02 | 123456 | 企业卖家 |
-| buyer01 | 123456 | 普通用户 |
-
-## 自动化测试（可现场演示）
-
-一键跑完整接口自动化冒烟，并自动生成可视化报告：
-
-1. 先启动服务：双击 `scripts/start-server.bat`（8 个服务，等待终端出现 8 行 `pid ... port ...`）；
-2. 再双击 `scripts/run-test.bat`：脚本会经网关执行 27 项断言（登录鉴权、商品浏览、上传与发布、
-   交易主链路、售后、聊天、管理端），跑完自动用浏览器打开 `reports/smoke-report.html`。
-
-报告长这样：绿色横幅显示“全部 27 项断言通过”，四张卡片给出总数/通过/失败/通过率，
-下面按 7 个测试组逐条列出 PASS/FAIL（失败项会标红并给出后端返回的 message）。
-命令行窗口同时打印同样的 `[PASS] / [FAIL]` 行，两屏对照讲解即可。
-
-也可以手动执行、指定别的后端地址：
-
-```bash
-python scripts/smoke.py                                  # 默认 http://127.0.0.1:8080
-python scripts/smoke.py http://192.168.1.20:8080         # 手机/局域网
-python scripts/smoke.py --html reports/smoke-report.html # 额外产出 HTML 报告
+```powershell
+python scripts/smoke.py
+python scripts/smoke.py http://192.168.1.20:8080 --html reports/smoke-report.html
+python scripts/nfr_check.py
 ```
 
-退出码为 0 表示全部通过，可直接接入 CI；失败时退出码为 1。
+冒烟脚本需要演示账号和可写的图片上传目录。非功能脚本会创建演示商品并产生测试数据，请仅对课程演示环境运行。单元测试通过根 Gradle 工程执行 `gradle test`。
 
-## 里程碑
+## 已知边界
 
-- M1 后端多模块骨架与网关路由
-- M2 用户服务（注册登录、资料、地址簿、收藏、企业卖家申请与审核）
-- M3 商品服务（上架、审核、搜索、详情、评价、库存锁定）
-- M4 订单与支付（下单锁库存、支付、发货、确认收货、撤销）
-- M5 物流、售后、聊天服务，订单接入 MySQL 与物流回写
-- M6 Web 前端（Vue3 商城 + 管理台）
-- M7 Capacitor 移动端（复用 web 产物，一键出 APK）
+- 当前 Docker Compose 体现容器打包、服务隔离、服务名寻址、健康检查和持久化卷，适合课程演示。项目未包含容器编排集群、服务发现平台或自动扩缩容。
+- 支付采用进程内存模拟，服务重启后交易记录丢失，不是持久化支付系统。
+- 多服务的跨服务业务操作依赖同步 HTTP 请求，尚未实现消息队列、完整分布式事务或补偿任务。
+- 默认 JWT 密钥、数据库密码和演示账户仅为本地课堂环境设置。公网部署前应更换密钥与密码，并完善网络安全、日志、备份和监控配置。

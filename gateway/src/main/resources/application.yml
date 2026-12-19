@@ -8,45 +8,41 @@ spring:
     gateway:
       routes:
         - id: user-service
-          uri: http://localhost:8081
+          uri: ${USER_SERVICE_URL:http://127.0.0.1:8081}
           predicates:
             - Path=/api/user/**
         - id: product-service
-          uri: http://localhost:8082
+          uri: ${PRODUCT_SERVICE_URL:http://127.0.0.1:8082}
           predicates:
             - Path=/api/product/**
         # 管理端接口按属主服务转发：商品审核归商品服务，其余管理接口归用户服务
         # 商品图片/视频等静态资源，由商品服务提供
         - id: product-uploads
-          uri: http://localhost:8082
+          uri: ${PRODUCT_SERVICE_URL:http://127.0.0.1:8082}
           predicates:
             - Path=/uploads/**
         - id: product-admin
-          uri: http://localhost:8082
+          uri: ${PRODUCT_SERVICE_URL:http://127.0.0.1:8082}
           predicates:
             - Path=/api/admin/product/**
         - id: user-admin
-          uri: http://localhost:8081
+          uri: ${USER_SERVICE_URL:http://127.0.0.1:8081}
           predicates:
             - Path=/api/admin/**
         - id: order-service
-          uri: http://localhost:8083
+          uri: ${ORDER_SERVICE_URL:http://127.0.0.1:8083}
           predicates:
             - Path=/api/order/**
-        - id: payment-service
-          uri: http://localhost:8084
-          predicates:
-            - Path=/api/payment/**
         - id: logistics-service
-          uri: http://localhost:8085
+          uri: ${LOGISTICS_SERVICE_URL:http://127.0.0.1:8085}
           predicates:
             - Path=/api/logistics/**
         - id: aftersale-service
-          uri: http://localhost:8086
+          uri: ${AFTERSALE_SERVICE_URL:http://127.0.0.1:8086}
           predicates:
             - Path=/api/aftersale/**
         - id: chat-service
-          uri: http://localhost:8087
+          uri: ${CHAT_SERVICE_URL:http://127.0.0.1:8087}
           predicates:
             - Path=/api/chat/**
       globalcors:
@@ -65,7 +61,7 @@ management:
 
 trade:
   jwt:
-    secret: shopping-online-secret-key-for-jwt-2026-please-change
+    secret: ${JWT_SECRET:shopping-online-secret-key-for-jwt-2026-please-change}
     expire-minutes: 720
 
 logging:

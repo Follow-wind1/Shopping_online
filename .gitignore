@@ -22,6 +22,7 @@ dist-ssr/
 # ===== 本地环境与密钥（绝不提交）=====
 .env
 .env.*
+!.env.example
 application-local.yml
 application-local.properties
 *.jks

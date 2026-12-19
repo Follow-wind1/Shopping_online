@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,7 +61,8 @@ class ProductServiceTest {
     }
 
     private Dtos.CreateReq req(int type, Long traceableOrderId) {
-        return new Dtos.CreateReq("测试商品", "描述", "数码", new BigDecimal("99.00"), 2, type, 1, "", traceableOrderId);
+        return new Dtos.CreateReq("测试商品", "描述", "数码", new BigDecimal("99.00"), 2, type, 1,
+                List.of("/demo/test-product.png"), "", List.of(), traceableOrderId);
     }
 
     @Test

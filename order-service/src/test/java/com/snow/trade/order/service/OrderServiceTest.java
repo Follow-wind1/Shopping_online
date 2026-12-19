@@ -70,7 +70,7 @@ class OrderServiceTest {
     @DisplayName("支付：非待付款订单不能支付（400）")
     void pay_wrongStatus() {
         UserContext.set(1L, 0);
-        when(orders.findByIdAndBuyerId(1L, 1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 1)));
+        when(orders.findByIdAndBuyerIdForUpdate(1L, 1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 1)));
 
         assertThatThrownBy(() -> service.pay(1L))
                 .isInstanceOf(BizException.class)
@@ -120,7 +120,7 @@ class OrderServiceTest {
     @DisplayName("撤销：已发货订单不能撤销（400）")
     void cancel_wrongStatus() {
         UserContext.set(1L, 0);
-        when(orders.findByIdAndBuyerId(1L, 1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 2)));
+        when(orders.findByIdAndBuyerIdForUpdate(1L, 1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 2)));
 
         assertThatThrownBy(() -> service.cancel(1L))
                 .isInstanceOf(BizException.class)

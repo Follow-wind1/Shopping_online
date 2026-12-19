@@ -15,6 +15,9 @@ import urllib.request
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8080'
 PASSWORD = '123456'
+PNG_1PX = bytes.fromhex(
+    '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489'
+    '0000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082')
 
 
 def call(method, path, body=None, token=None, timeout=30):
@@ -33,6 +36,40 @@ def call(method, path, body=None, token=None, timeout=30):
 def login(user):
     r = call('POST', '/api/user/auth/login', {'username': user, 'password': PASSWORD})
     return r['data']['token'], r['data']['user']
+
+
+def upload_image(token):
+    boundary = '----nfrboundary%d' % int(time.time() * 1000)
+    crlf = b'\r\n'
+    data = (b'--' + boundary.encode() + crlf
+            + b'Content-Disposition: form-data; name="file"; filename="nfr.png"' + crlf
+            + b'Content-Type: image/png' + crlf + crlf + PNG_1PX + crlf
+            + b'--' + boundary.encode() + b'--' + crlf)
+    req = urllib.request.Request(BASE + '/api/product/upload', data=data, method='POST')
+    req.add_header('Content-Type', 'multipart/form-data; boundary=' + boundary)
+    req.add_header('Authorization', 'Bearer ' + token)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            body = json.loads(resp.read().decode('utf-8'))
+            if body.get('code') == 0:
+                return body.get('data', {}).get('url')
+    except (urllib.error.HTTPError, urllib.error.URLError, ValueError):
+        return None
+    return None
+
+
+def create_product(token, title, description, price, stock):
+    image = upload_image(token)
+    if not image:
+        raise RuntimeError('商品图片上传失败，无法创建非功能测试商品')
+    response = call('POST', '/api/product', {
+        'title': title, 'description': description, 'category': '数码',
+        'price': price, 'itemCondition': 3, 'type': 1, 'stock': stock,
+        'images': [image], 'videoUrl': '', 'tags': []
+    }, token)
+    if response.get('code') != 0 or not response.get('data', {}).get('id'):
+        raise RuntimeError('创建非功能测试商品失败：%s' % response.get('message', response))
+    return response['data']
 
 
 def pct(values, p):
@@ -65,11 +102,7 @@ def main():
         print('  %s：平均 %.1f，P95 %.1f，最大 %.1f' % (name, statistics.mean(xs), pct(xs, 95), max(xs)))
 
     # 创建一个库存充足的商品用于下单耗时测量
-    r = call('POST', '/api/product', {
-        'title': 'NFR 计时商品 %d' % int(time.time()), 'description': '非功能需求核对用',
-        'category': '数码', 'price': 10.00, 'itemCondition': 3, 'type': 1, 'stock': 50, 'coverUrl': ''
-    }, seller)
-    product = r['data']
+    product = create_product(seller, 'NFR 计时商品 %d' % int(time.time()), '非功能需求核对用', 10.00, 50)
     call('POST', '/api/admin/product/%d/audit' % product['id'], {'approve': True}, admin)
 
     create_ms = []
@@ -89,11 +122,7 @@ def main():
     print('  支付订单：平均 %.1f，P95 %.1f，最大 %.1f' % (statistics.mean(pay_ms), pct(pay_ms, 95), max(pay_ms)))
 
     print('\n== 2. 并发下单不超卖（库存 1，30 个并发请求）==')
-    r = call('POST', '/api/product', {
-        'title': 'NFR 并发商品 %d' % int(time.time()), 'description': '库存 1，验证不超卖',
-        'category': '数码', 'price': 5.00, 'itemCondition': 2, 'type': 1, 'stock': 1, 'coverUrl': ''
-    }, seller)
-    p2 = r['data']
+    p2 = create_product(seller, 'NFR 并发商品 %d' % int(time.time()), '库存 1，验证不超卖', 5.00, 1)
     call('POST', '/api/admin/product/%d/audit' % p2['id'], {'approve': True}, admin)
 
     results = []
@@ -126,7 +155,7 @@ def main():
 
     print('\n== 3. 服务健康检查 ==')
     ports = [('user-service', 8081, '/api/user/health'), ('product-service', 8082, '/api/product/health'),
-             ('order-service', 8083, '/api/order/health'), ('payment-service', 8084, '/api/payment/health'),
+             ('order-service', 8083, '/api/order/health'), ('payment-service', 8084, '/api/pay/platform/health'),
              ('logistics-service', 8085, '/api/logistics/health'), ('aftersale-service', 8086, '/api/aftersale/health'),
              ('chat-service', 8087, '/api/chat/health')]
     for name, port, path in ports:

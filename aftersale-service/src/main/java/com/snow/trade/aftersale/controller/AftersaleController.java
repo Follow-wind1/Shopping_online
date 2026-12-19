@@ -56,6 +56,7 @@ public class AftersaleController {
 
     @PostMapping("/{id}/confirm-return")
     public ApiResult<Map<String, Object>> confirmReturn(@PathVariable Long id) {
+        requireStaff();
         return ApiResult.ok(service.confirmReturn(id));
     }
 

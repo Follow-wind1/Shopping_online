@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { state } from './store'
+import { bootstrap, state } from './store'
 
 const routes = [
   { path: '/', redirect: '/buy' },
@@ -35,7 +35,10 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 })
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
+  if (to.meta.auth && !state.ready) {
+    await bootstrap()
+  }
   if (to.meta.auth && !state.user) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
