@@ -42,7 +42,8 @@ const router = useRouter()
       <li>买家下单生成「待付款」订单，系统同时锁定商品库存。</li>
       <li>支付成功后订单变为「待发货」，卖家填写快递单号发货。</li>
       <li>买家确认收货后订单「已完成」，可以评价商品与卖家。</li>
-      <li>如遇问题可申请售后，由平台客服判定「仅退款 / 退货退款 / 驳回」。</li>
+      <li>如遇问题，请在订单中填写售后原因并上传图片。客服可查看该笔交易的详情和相关聊天，再判定「仅退款 / 退货退款 / 驳回」。</li>
+      <li>退货退款获批后，买家在「我的 → 售后与纠纷」填写寄回单号，卖家在「卖 → 卖家售后」收到退货后确认，平台再退款。</li>
     </ol>
   </div>
 
@@ -61,6 +62,6 @@ const router = useRouter()
 
   <div class="card">
     <h3>版本</h3>
-    <p style="font-size:13px;margin:0;color:#8d949f">v1.0 · Web 端与 Android 端共用同一套界面与后端服务</p>
+    <p style="font-size:13px;margin:0;color:#8d949f">v1.1 · Web 端与 Android 端共用同一套界面与后端服务</p>
   </div>
 </template>

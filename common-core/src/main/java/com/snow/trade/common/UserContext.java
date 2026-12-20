@@ -1,7 +1,7 @@
 package com.snow.trade.common;
 
 /**
- * 当前请求的用户上下文，由网关注入的请求头解析而来。
+ * 当前请求的用户上下文，由已验证的登录令牌解析而来。
  */
 public final class UserContext {
 

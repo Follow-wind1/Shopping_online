@@ -1,6 +1,12 @@
 package com.snow.trade.chat.service;
 
 import com.snow.trade.common.BizException;
+import com.snow.trade.common.ApiResult;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import com.snow.trade.chat.entity.ChatMessage;
 import com.snow.trade.chat.entity.ChatSession;
 import com.snow.trade.chat.repo.ChatMessageRepository;
@@ -19,7 +25,14 @@ public class ChatService {
     private final ChatSessionRepository sessions;
     private final ChatMessageRepository messages;
 
-    public ChatService(ChatSessionRepository sessions, ChatMessageRepository messages) {
+    private final RestClient aftersale;
+
+    public ChatService(ChatSessionRepository sessions, ChatMessageRepository messages,
+                       @Value("${trade.aftersale-service-url}") String aftersaleUrl) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(3000);
+        factory.setReadTimeout(8000);
+        this.aftersale = RestClient.builder().requestFactory(factory).baseUrl(aftersaleUrl).build();
         this.sessions = sessions;
         this.messages = messages;
     }
@@ -67,6 +80,28 @@ public class ChatService {
             return v;
         }).toList();
     }
+
+    /** 只读取证，不把客服加入会话，不接收客户端指定的会话或用户编号。 */
+    public List<Map<String, Object>> evidence(Long id, String authorization) {
+        ApiResult<Scope> response;
+        try {
+            response = aftersale.get().uri("/api/aftersale/{id}/chat-scope", id)
+                    .header("Authorization", authorization).retrieve().body(new ParameterizedTypeReference<>() {});
+        } catch (RestClientException e) {
+            throw new BizException(503, "售后服务暂不可用，请稍后再试");
+        }
+        if (response == null) throw new BizException(503, "无法核对售后工单");
+        if (response.getCode() != 0) throw new BizException(response.getCode(), response.getMessage());
+        Scope s = response.getData();
+        if (s == null || s.orderId() == null || s.buyerId() == null || s.sellerId() == null || s.productId() == null) {
+            throw new BizException(503, "售后工单缺少交易信息");
+        }
+        return messages.findForCase(s.buyerId(), s.sellerId(), s.orderId(), s.productId()).stream()
+                .map(m -> Map.<String, Object>of("id", m.getId(), "senderId", m.getSenderId(),
+                        "content", m.getContent(), "sentAt", m.getSentAt())).toList();
+    }
+
+    private record Scope(Long buyerId, Long sellerId, Long orderId, Long productId) { }
 
     @Transactional
     public Map<String, Object> send(Long me, Long sessionId, String content) {

@@ -141,11 +141,7 @@ public class OrderService {
         boolean paid = o.getStatus() == 1;
         if (paid) {
             paymentClient.refund(o.getId(), o.getTotalAmount());
-            payments.findFirstByOrderIdAndStatus(o.getId(), 1).ifPresent(p -> {
-                p.setStatus(3);
-                p.setRefundedAt(LocalDateTime.now());
-                payments.save(p);
-            });
+            markPaymentRefunded(o.getId());
         }
         o.setStatus(4);
         o.setCancelledAt(LocalDateTime.now());
@@ -158,7 +154,7 @@ public class OrderService {
     @Transactional
     public Dtos.OrderView ship(Long orderId, Dtos.ShipReq req) {
         Long seller = UserContext.requireUserId();
-        Order o = orders.findById(orderId).orElseThrow(() -> new BizException(404, "订单不存在"));
+        Order o = orders.findForUpdateById(orderId).orElseThrow(() -> new BizException(404, "订单不存在"));
         if (!o.getSellerId().equals(seller)) {
             throw new BizException(403, "只有卖家可以发货");
         }
@@ -206,7 +202,7 @@ public class OrderService {
     @Transactional
     public Dtos.OrderView confirm(Long orderId) {
         Long buyer = UserContext.requireUserId();
-        Order o = orders.findByIdAndBuyerId(orderId, buyer).orElseThrow(() -> new BizException(404, "订单不存在"));
+        Order o = orders.findByIdAndBuyerIdForUpdate(orderId, buyer).orElseThrow(() -> new BizException(404, "订单不存在"));
         if (o.getStatus() != 2) {
             throw new BizException(400, "订单不是待收货状态");
         }
@@ -283,6 +279,7 @@ public class OrderService {
         m.put("totalAmount", o.getTotalAmount());
         m.put("status", o.getStatus());
         List<OrderItem> rows = items.findByOrderId(orderId);
+        m.put("productId", rows.isEmpty() ? null : rows.get(0).getProductId());
         m.put("productType", rows.isEmpty() ? null : rows.get(0).getProductType());
         return m;
     }
@@ -299,17 +296,26 @@ public class OrderService {
 
     @Transactional
     public void updateAftersale(Long orderId, String action) {
-        Order o = orders.findById(orderId).orElseThrow(() -> new BizException(404, "订单不存在"));
-        switch (action) {
-            case "start", "returning" -> {
-                if (o.getStatus() != 5) {
-                    o.setStatusBeforeAftersale(o.getStatus());
-                }
-                o.setStatus(5);
+        Order o = orders.findForUpdateById(orderId).orElseThrow(() -> new BizException(404, "订单不存在"));
+        if ("start".equals(action)) {
+            if (!List.of(1, 2, 3).contains(o.getStatus())) {
+                throw new BizException(400, "订单当前状态不可申请售后");
             }
-            case "restored" -> o.setStatus(o.getStatusBeforeAftersale() == null ? 1 : o.getStatusBeforeAftersale());
-            case "refunded" -> o.setStatus(6);
-            default -> throw new BizException(400, "未知的售后动作");
+            o.setStatusBeforeAftersale(o.getStatus());
+            o.setStatus(5);
+        } else {
+            // 退款成功但客户端未收到回执时，允许重试同一动作。
+            if ("refunded".equals(action) && o.getStatus() == 6) return;
+            if (o.getStatus() != 5) throw new BizException(400, "订单未处于售后中");
+            switch (action) {
+                case "returning" -> { return; }
+                case "restored" -> o.setStatus(o.getStatusBeforeAftersale() == null ? 1 : o.getStatusBeforeAftersale());
+                case "refunded" -> {
+                    o.setStatus(6);
+                    markPaymentRefunded(orderId);
+                }
+                default -> throw new BizException(400, "未知的售后动作");
+            }
         }
         orders.save(o);
     }
@@ -350,6 +356,14 @@ public class OrderService {
         }
         o.setStatus(to);
         orders.save(o);
+    }
+
+    private void markPaymentRefunded(Long orderId) {
+        payments.findFirstByOrderIdAndStatus(orderId, 1).ifPresent(p -> {
+            p.setStatus(3);
+            p.setRefundedAt(LocalDateTime.now());
+            payments.save(p);
+        });
     }
 
     private void releaseItems(Order o) {

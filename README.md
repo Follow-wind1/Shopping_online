@@ -19,10 +19,10 @@ Android App ──────────────────────�
 | order-service | 8083 | 订单、库存联动、支付记录、订单状态与物流信息 | `trade_order` |
 | payment-service | 8084 | 课程演示用模拟支付和退款 | 进程内存 |
 | logistics-service | 8085 | 物流单与轨迹 | `trade_order` |
-| aftersale-service | 8086 | 售后申请和判定 | `trade_aftersale` |
+| aftersale-service | 8086 | 凭证、售后判定、退货与签收 | `trade_aftersale` |
 | chat-service | 8087 | 会话和消息 | `trade_chat` |
 
-商品、订单、售后和物流服务通过 HTTP 调用协作。服务使用独立进程和 API，但物流数据与订单数据共用 `trade_order` schema。支付服务是内存模拟器，重启后支付平台记录会清空。图片文件存放在 `uploads` 目录。代码中尚未接入 Nacos、Redis、RabbitMQ、MinIO、OpenFeign、Sentinel 或 Kubernetes。
+商品、订单、售后和物流服务通过 HTTP 调用协作。服务使用独立进程和 API，但物流数据与订单数据共用 `trade_order` schema。支付服务是内存模拟器，重启后支付平台记录会清空。商品图片文件存放在 `uploads` 目录。代码中尚未接入 Nacos、Redis、RabbitMQ、MinIO、OpenFeign、Sentinel 或 Kubernetes。
 
 ## 使用 Docker Compose 启动
 
@@ -73,6 +73,16 @@ Vite 开发服务器运行在 `http://localhost:5173`，并把 `/api` 和 `/uplo
 scripts\build-apk.bat
 scripts\build-apk.bat http://192.168.1.20:8080
 ```
+
+## 售后与退货
+
+1. 买家从已付款订单的「订单详情 → 申请售后」填写原因（1 至 300 字），附 1 至 4 张 JPG 或 PNG 图片，每张提交时不超过 3 MB。旧版仅文字申请会提示升级。历史工单可继续查看。
+2. 客服或管理员在「我的 → 售后工作台 → 详情信息」核对商品明细、订单金额、物流及凭证。「查看聊天记录」只读展示交易双方在本订单及对应商品下的咨询，未绑定订单的同商品会话可能包含下单前或多次购买时的沟通。
+3. 客服判定「仅退款」时直接退款，「驳回」恢复原订单状态。「退货退款」先进入待买家寄回。买卖双方自行核对退货地址。
+4. 买家在「我的 → 售后与纠纷 → 我的申请」提交实际寄回的快递单号。单号只能提交一次，系统记录单号，未接入真实快递查询。
+5. 原订单卖家在「卖 → 卖家售后」核对单号并收到商品后，点击「确认收到退货并退款」。模拟支付平台确认成功后，工单、订单和支付流水更新为已退款。售后期间请保持支付服务运行。
+
+申请接口使用 multipart 表单（orderId、type、reason、重复的 images 文件字段）。凭证保存在售后库 refund_images 表中，按工单鉴权读取。退货阶段沿用工单状态 2，按 return_tracking_no 区分待寄回与待签收。升级时请同步更新网关和业务服务，保持 JWT_SECRET 一致。开发环境由 Hibernate update 增加表和可空列，已有库无需清空。聊天服务通过 AFTERSALE_SERVICE_URL 调用售后服务核对工单。
 
 ## 自动化检查
 

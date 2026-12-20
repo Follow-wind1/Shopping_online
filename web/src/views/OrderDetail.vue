@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { get, mediaUrl, post, toast } from '../api'
 import { state } from '../store'
+import ApplyAfterSale from '../components/ApplyAfterSale.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,7 +23,6 @@ const ship = reactive({ company: '顺丰速运', trackingNo: '' })
 const showReview = ref(false)
 const review = reactive({ rating: 5, content: '' })
 const showAfter = ref(false)
-const after = reactive({ type: 0, reason: '' })
 const showLogistics = ref(false)
 
 async function load() {
@@ -89,20 +89,10 @@ async function submitReview() {
   }
 }
 
-async function submitAfter() {
-  if (!after.reason.trim()) return toast('请填写申请原因')
-  try {
-    await post('/api/aftersale', {
-      orderId: Number(id),
-      type: after.type,
-      reason: after.reason.trim()
-    })
-    toast('已提交，等待客服处理')
-    showAfter.value = false
-    await load()
-  } catch (e) {
-    toast(e.message)
-  }
+function applied() {
+  showAfter.value = false
+  toast('申请已提交，等待客服处理')
+  load()
 }
 
 onMounted(load)
@@ -125,7 +115,7 @@ onMounted(load)
           <div style="font-size:13px;color:#8d949f">{{ o.orderNo }}</div>
           <div style="font-size:18px;font-weight:700;margin-top:4px">{{ statusText[o.status] }}</div>
         </div>
-        <span class="tag">{{ o.status === 3 ? '交易完成' : '进行中' }}</span>
+        <span class="tag">{{ ({3:'交易完成',4:'交易关闭',6:'退款完成'})[o.status] || '进行中' }}</span>
       </div>
       <div v-if="o.trackingNo" style="margin-top:8px;font-size:12px;color:#8d949f">
         {{ o.company }} {{ o.trackingNo }} · {{ o.currentLocation || '运输中' }}
@@ -133,9 +123,9 @@ onMounted(load)
     </div>
 
     <div class="card">
-      <div v-for="it in (o.items || [])" :key="it.id" style="display:flex;gap:10px;align-items:center">
+      <div v-for="it in (o.items || [])" :key="it.productId" style="display:flex;gap:10px;align-items:center">
         <div style="width:64px;height:64px;border-radius:8px;background:#eef1f6;overflow:hidden;flex:0 0 64px">
-          <img v-if="it.coverUrl" :src="it.coverUrl" style="width:100%;height:100%;object-fit:cover" />
+          <img v-if="it.coverUrl" :src="mediaUrl(it.coverUrl)" style="width:100%;height:100%;object-fit:cover" />
         </div>
         <div style="flex:1;min-width:0">
           <div style="font-size:14px;line-height:1.35">{{ it.productName }}</div>
@@ -177,6 +167,10 @@ onMounted(load)
       <template v-if="isSeller">
         <button v-if="o.status === 1" class="btn primary sm" @click="showShip = true">填写快递单号发货</button>
       </template>
+      <router-link v-if="(isBuyer || isSeller) && [5, 6].includes(o.status)"
+        class="btn primary sm" :to="{ path: '/aftersale', query: { role: isSeller ? 'seller' : 'mine', orderId: id } }">
+        {{ isSeller ? '查看售后与退货' : '查看售后进度' }}
+      </router-link>
       <button v-if="o.trackingNo" class="btn ghost sm" @click="loadLogistics(); showLogistics = true">查看物流</button>
     </div>
   </template>
@@ -213,21 +207,5 @@ onMounted(load)
     </div>
   </div>
 
-  <div v-if="showAfter" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:flex-end" @click.self="showAfter = false">
-    <div style="width:100%;max-width:520px;margin:0 auto;background:#fff;border-radius:16px 16px 0 0;padding:16px">
-      <h3 style="margin:0 0 10px">申请售后</h3>
-      <div class="field">
-        <label>类型</label>
-        <select v-model.number="after.type">
-          <option :value="0">退款</option>
-          <option :value="1">投诉</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>原因</label>
-        <textarea v-model="after.reason" placeholder="描述问题，便于客服判定"></textarea>
-      </div>
-      <button class="btn primary block" @click="submitAfter">提交申请</button>
-    </div>
-  </div>
+  <ApplyAfterSale v-if="showAfter" :order-id="id" @close="showAfter = false" @applied="applied" />
 </template>

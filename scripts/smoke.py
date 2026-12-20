@@ -79,6 +79,34 @@ def upload(token, filename='smoke.png'):
         return None
 
 
+def apply_case(token, order_id, reason='与描述不符，申请退款', images=(PNG_1PX,)):
+    boundary = '----case%d' % time.time_ns()
+    parts = []
+    for name, value in [('orderId', order_id), ('reason', reason), ('type', 0)]:
+        parts.extend([('--' + boundary).encode(),
+                      ('Content-Disposition: form-data; name="%s"' % name).encode(), b'', str(value).encode()])
+    for image in images:
+        parts.extend([('--' + boundary).encode(), b'Content-Disposition: form-data; name="images"; filename="proof.png"',
+                      b'Content-Type: image/png', b'', image])
+    parts.extend([('--' + boundary + '--').encode(), b''])
+    req = urllib.request.Request(BASE + '/api/aftersale', data=CRLF.encode().join(parts), headers={
+        'Authorization': 'Bearer ' + token, 'Content-Type': 'multipart/form-data; boundary=' + boundary})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read())
+    except urllib.error.HTTPError as e:
+        return {'code': e.code, 'message': 'HTTP ' + str(e.code)}
+
+
+def read_proof(token, rid, index):
+    req = urllib.request.Request(BASE + '/api/aftersale/%d/images/%d' % (rid, index),
+                                 headers={'Authorization': 'Bearer ' + token})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        if resp.headers.get_content_type() == 'image/png':
+            return resp.read() == PNG_1PX
+        return json.loads(resp.read()).get('code')
+
+
 def check(name, cond, detail=''):
     global CHECKS
     CHECKS += 1
@@ -161,13 +189,22 @@ def main():
     }, buyer)
     order2 = r2['data']
     call('POST', '/api/order/%d/pay' % order2['id'], {}, buyer)
-    r = call('POST', '/api/aftersale', {'orderId': order2['id'], 'type': 0, 'reason': '与描述不符，申请退款'}, buyer)
+    check('缺少图片不能申请售后', apply_case(buyer, order2['id'], images=()).get('code') == 400)
+    check('空白原因不能申请售后', apply_case(buyer, order2['id'], reason='   ').get('code') == 400)
+    check('拒绝无效图片', apply_case(buyer, order2['id'], images=(b'not an image',)).get('code') == 400)
+    check('旧版仅文字申请不会写入工单', call('POST', '/api/aftersale',
+          {'orderId': order2['id'], 'reason': '旧版'}, buyer).get('code') == 400)
+    check('无效申请不改变订单状态', call('GET', '/api/order/%d' % order2['id'], token=buyer)['data']['status'] == 1)
+    r = apply_case(buyer, order2['id'])
     check('已付款订单可申请售后', r.get('code') == 0, r.get('message'))
+    if r.get('code') != 0:
+        _write_html()
+        return 1
     rid = r['data']['id']
     o = call('GET', '/api/order/%d' % order2['id'], token=buyer)
     check('申请售后后订单进入售后中', o['data']['status'] == 5)
     check('普通用户不能查看售后列表（403）', call('GET', '/api/aftersale/list', token=buyer).get('code') == 403)
-    check('普通用户不能确认退货（403）',
+    check('买家不能代替卖家确认退货（403）',
           call('POST', '/api/aftersale/%d/confirm-return' % rid, {}, buyer).get('code') == 403)
     r = call('GET', '/api/aftersale/list?status=0', token=kefu)
     check('客服可见待处理工单', r.get('code') == 0 and any(x['id'] == rid for x in r['data']))
@@ -185,6 +222,58 @@ def main():
     check('发送后可读取消息', r.get('code') == 0 and len(r['data']) >= 1)
     r = call('GET', '/api/chat/sessions', token=seller)
     check('对方会话列表可见', r.get('code') == 0 and any(s['id'] == sid for s in r['data']))
+
+    section('售后凭证、客服取证与退货签收')
+    other, other_info = login('seller02')
+    r = apply_case(buyer, order['id'], images=(PNG_1PX, PNG_1PX))
+    check('已完成订单可提交两张凭证', r.get('code') == 0 and r['data']['imageCount'] == 2, r.get('message'))
+    case_id = r['data']['id']
+    path = '/api/aftersale/%d' % case_id
+    chat_path = '/api/chat/aftersale/%d/messages' % case_id
+    check('拒绝重复申请', apply_case(buyer, order['id']).get('code') == 400)
+    check('客服可查看工单和商品明细', call('GET', path, token=kefu)['data']['orderId'] == order['id']
+          and call('GET', '/api/order/%d' % order['id'], token=kefu)['data']['items'][0]['productId'] == product['id'])
+    check('客服和当事双方可以读取图片', all(read_proof(t, case_id, 1) is True for t in (buyer, seller, kefu)))
+    check('无关用户不能读取工单和凭证', call('GET', path, token=other)['code'] == 403
+          and read_proof(other, case_id, 0) == 403)
+    call('POST', '/api/chat/sessions/%d/messages' % sid, {'content': '请发一下照片'}, seller)
+    for data in [{'otherUserId': other_info['id'], 'productId': product['id']},
+                 {'otherUserId': seller_info['id'], 'productId': product['id'] + 12345}]:
+        unrelated = call('POST', '/api/chat/sessions', data, buyer)['data']['id']
+        call('POST', '/api/chat/sessions/%d/messages' % unrelated, {'content': '无关记录'}, buyer)
+    r = call('GET', chat_path, token=kefu)
+    check('客服仅看到该交易双方的相关聊天', r.get('code') == 0 and
+          [m['content'] for m in r['data']] == ['还在吗？', '请发一下照片'], r.get('message'))
+    check('客服不能在原会话中发言', call('POST', '/api/chat/sessions/%d/messages' % sid,
+          {'content': '测试'}, kefu)['code'] == 403)
+    check('普通账号不能使用客服取证接口', call('GET', chat_path, token=buyer)['code'] == 403)
+    check('未判定时不能寄回', call('POST', path + '/return-shipment', {'trackingNo': 'SF111'}, buyer)['code'] == 400)
+    check('客服判定退货退款', call('POST', path + '/judge', {'decision': 'return'}, kefu)['data']['status'] == 2)
+    check('已判定工单不能重复处理', call('POST', path + '/judge', {'decision': 'refund'}, kefu)['code'] == 400)
+    check('买家寄出前卖家无法签收', call('POST', path + '/confirm-return', {}, seller)['code'] == 400)
+    check('退货单号不能为空', call('POST', path + '/return-shipment', {'trackingNo': '  '}, buyer)['code'] == 400)
+    no = {'trackingNo': 'SF-RETURN-' + str(case_id)}
+    check('卖家不能代买家提交退货单号', call('POST', path + '/return-shipment', no, seller)['code'] == 403)
+    r = call('POST', path + '/return-shipment', no, buyer)
+    check('买家填写退货单号', r.get('code') == 0 and r['data']['returnTrackingNo'] == no['trackingNo'])
+    check('重复提交不能覆盖单号', call('POST', path + '/return-shipment', {'trackingNo': 'OTHER'}, buyer)['code'] == 400)
+    r = call('GET', '/api/aftersale/seller', token=seller)
+    check('卖家售后列表可见本单单号', any(a['id'] == case_id and a['returnTrackingNo'] == no['trackingNo'] for a in r['data']))
+    check('其他卖家列表不包含本单', all(a['id'] != case_id for a in call('GET', '/api/aftersale/seller', token=other)['data']))
+    check('买家、其他商家和平台人员不能代签收', all(call('POST', path + '/confirm-return', {}, t)['code'] == 403
+          for t in (buyer, other, kefu, admin)))
+    o = call('GET', '/api/order/%d' % order['id'], token=buyer)['data']
+    check('签收前订单售后中且尚未退款', o['status'] == 5 and o['payment']['status'] == 1)
+    r = call('POST', path + '/confirm-return', {}, seller)
+    check('卖家确认退货并退款', r.get('code') == 0 and r['data']['status'] == 1 and r['data']['receivedAt'], r.get('message'))
+    o = call('GET', '/api/order/%d' % order['id'], token=buyer)['data']
+    check('签收后订单与支付记录均为已退款', o['status'] == 6 and o['payment']['status'] == 3)
+    check('不能重复签收', call('POST', path + '/confirm-return', {}, seller)['code'] == 400)
+    check('买家可查退货及签收时间', all(call('GET', path, token=buyer)['data'][f] for f in ('returnedAt', 'receivedAt')))
+    new_id = apply_case(buyer, order2['id'])['data']['id']
+    r = call('POST', '/api/aftersale/%d/judge' % new_id, {'decision': 'refund'}, kefu)
+    check('驳回后重新申请仅退款，无需寄回', r.get('code') == 0 and r['data']['status'] == 1
+          and call('GET', '/api/order/%d' % order2['id'], token=buyer)['data']['status'] == 6)
 
     section('管理员能力')
     admin, _ = login('admin')

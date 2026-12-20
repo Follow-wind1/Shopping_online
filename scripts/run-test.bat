@@ -4,7 +4,7 @@ title Smoke Test - 2nd-hand Trade Platform
 cd /d "%~dp0.."
 
 echo ==========================================
-echo  Interface smoke test (black box, 27 checks)
+echo  Interface smoke test (black box)
 echo  Target: %*
 echo ==========================================
 echo.

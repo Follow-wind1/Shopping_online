@@ -42,6 +42,7 @@ onMounted(load)
   <div class="topbar">
     <span class="title">卖</span>
     <span class="spacer"></span>
+    <router-link class="act" to="/aftersale?role=seller">卖家售后</router-link>
     <router-link class="act" to="/publish">＋ 上架商品</router-link>
   </div>
 

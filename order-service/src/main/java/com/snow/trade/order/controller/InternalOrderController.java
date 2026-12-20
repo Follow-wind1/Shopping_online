@@ -1,6 +1,7 @@
 package com.snow.trade.order.controller;
 
 import com.snow.trade.common.ApiResult;
+import com.snow.trade.common.JwtUtil;
 import com.snow.trade.order.service.OrderService;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,7 +17,10 @@ public class InternalOrderController {
 
     private final OrderService orderService;
 
-    public InternalOrderController(OrderService orderService) {
+    private final JwtUtil jwt;
+
+    public InternalOrderController(OrderService orderService, JwtUtil jwt) {
+        this.jwt = jwt;
         this.orderService = orderService;
     }
 
@@ -52,14 +56,18 @@ public class InternalOrderController {
 
     /** 售后状态回写：start/restored/refunded/returning。 */
     @PostMapping("/{id}/aftersale")
-    public ApiResult<Void> aftersale(@PathVariable Long id, @RequestParam String action) {
+    public ApiResult<Void> aftersale(@PathVariable Long id, @RequestParam String action,
+            @RequestHeader(value = "X-Aftersale-Token", required = false) String token) {
+        jwt.requireAftersale(token, id, action);
         orderService.updateAftersale(id, action);
         return ApiResult.ok();
     }
 
     @PostMapping("/{id}/transit")
     public ApiResult<Void> transit(@PathVariable Long id, @RequestParam int to,
-                                   @RequestParam(required = false) String note) {
+                                   @RequestParam(required = false) String note,
+                                   @RequestHeader(value = "X-Aftersale-Token", required = false) String token) {
+        jwt.requireAftersale(token, id, "transit-" + to);
         orderService.transit(id, to, note);
         return ApiResult.ok();
     }

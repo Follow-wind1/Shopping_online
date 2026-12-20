@@ -26,6 +26,7 @@ management:
         include: health,info
 
 trade:
+  aftersale-service-url: ${AFTERSALE_SERVICE_URL:http://127.0.0.1:8086}
   jwt:
     secret: ${JWT_SECRET:shopping-online-secret-key-for-jwt-2026-please-change}
     expire-minutes: 720

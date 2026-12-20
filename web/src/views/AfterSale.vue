@@ -1,109 +1,93 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { get, post, toast } from '../api'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { get } from '../api'
 import { isStaff } from '../store'
+import CaseActions from '../components/CaseActions.vue'
 
-const role = ref(isStaff() ? 'staff' : 'mine')
-const mine = ref([])
-const workbench = ref([])
-const status = ref(0)
+const route = useRoute()
+const router = useRouter()
+const role = computed(() => ['mine', 'seller'].includes(route.query.role) ? route.query.role : isStaff() ? 'staff' : 'mine')
+const status = computed(() => Number(route.query.status || 0))
+const entries = ref([])
 const loading = ref(false)
-
-const statusText = { 0: '待处理', 1: '已退款', 2: '退货退款中', 3: '已驳回', 4: '已关闭' }
+const error = ref('')
+let request = 0
 
 async function load() {
+  const current = ++request
   loading.value = true
+  error.value = ''
+  const orderId = route.query.orderId
   try {
-    if (role.value === 'staff') workbench.value = await get('/api/aftersale/list?status=' + status.value)
-    else mine.value = await get('/api/aftersale/mine')
+    const path = role.value === 'staff' ? 'list?status=' + status.value : role.value
+    const data = await get('/api/aftersale/' + path)
+    if (current === request) entries.value = orderId ? data.filter(a => String(a.orderId) === orderId) : data
   } catch (e) {
-    toast(e.message)
+    if (current === request) error.value = e.message
   } finally {
-    loading.value = false
+    if (current === request) loading.value = false
   }
 }
 
-function switchRole(r) {
-  role.value = r
-  load()
+function switchRole(next, filter = 0) {
+  router.replace({ path: '/aftersale', query: { role: next, status: next === 'staff' ? filter : undefined } })
 }
 
-async function judge(a, decision) {
-  const labels = { refund: '仅退款', return: '退货退款', reject: '驳回' }
-  const remark = prompt(`${labels[decision]}：请填写处理说明`, decision === 'reject' ? '商品描述与实际情况不符' : '同意买家申请')
-  if (remark === null) return
-  try {
-    await post(`/api/aftersale/${a.id}/judge`, { decision, remark })
-    toast('已处理')
-    load()
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-async function confirmReturn(a) {
-  try {
-    await post(`/api/aftersale/${a.id}/confirm-return`, {})
-    toast('已确认收货并退款')
-    load()
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-onMounted(load)
+watch(() => route.fullPath, () => {
+  if (route.path === '/aftersale') load()
+}, { immediate: true })
 </script>
 
 <template>
   <div class="topbar">
-    <span class="back" @click="$router.back()">‹</span>
-    <span class="title">售后</span>
+    <button class="back" aria-label="返回" @click="$router.back()">‹</button>
+    <span class="title">售后与纠纷</span>
     <span class="spacer"></span>
-    <span class="act" @click="load">刷新</span>
+    <button class="act" @click="load">刷新</button>
   </div>
-
-  <div class="chips" v-if="isStaff()">
-    <button class="chip" :class="{ on: role === 'staff' }" @click="switchRole('staff')">工作台</button>
+  <div class="chips">
+    <button v-if="isStaff()" class="chip" :class="{ on: role === 'staff' }" @click="switchRole('staff')">工作台</button>
     <button class="chip" :class="{ on: role === 'mine' }" @click="switchRole('mine')">我的申请</button>
+    <button class="chip" :class="{ on: role === 'seller' }" @click="switchRole('seller')">卖家售后</button>
   </div>
-
-  <template v-if="role === 'staff'">
-    <div class="filters">
-      <select v-model.number="status" @change="load()">
-        <option :value="0">待处理</option>
-        <option :value="1">已退款</option>
-        <option :value="2">退货退款中</option>
-        <option :value="3">已驳回</option>
-      </select>
-    </div>
-    <div v-if="!loading && !workbench.length" class="empty">暂无售后申请</div>
-    <div v-for="a in workbench" :key="a.id" class="card">
-      <div style="display:flex;justify-content:space-between">
-        <span style="font-size:13px;color:#8d949f">订单 #{{ a.orderId }} · {{ a.type === 0 ? '退款' : '投诉' }}</span>
-        <span class="tag" :class="{ warn: a.status === 0, trace: a.status === 1 }">{{ statusText[a.status] }}</span>
-      </div>
-      <div style="font-size:13px;margin-top:6px">{{ a.reason }}</div>
-      <div style="font-size:12px;color:#8d949f;margin-top:4px">金额 ¥{{ a.amount }} · 申请人 #{{ a.applicantId }}</div>
-      <div v-if="a.status === 0" style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
-        <button class="btn primary sm" @click="judge(a, 'refund')">仅退款</button>
-        <button class="btn ghost sm" @click="judge(a, 'return')">退货退款</button>
-        <button class="btn danger sm" @click="judge(a, 'reject')">驳回</button>
-      </div>
-      <div v-if="a.status === 2" style="margin-top:10px">
-        <button class="btn primary sm" @click="confirmReturn(a)">确认收到退货并退款</button>
-      </div>
-    </div>
-  </template>
-
+  <div class="filters" v-if="role === 'staff'">
+    <select :value="status" aria-label="工单筛选" @change="switchRole('staff', $event.target.value)">
+      <option value="0">待处理</option>
+      <option value="2">退货退款中</option>
+      <option value="1">已退款</option>
+      <option value="3">已驳回</option>
+      <option value="4">已关闭</option>
+    </select>
+  </div>
+  <div v-if="route.query.orderId" class="filters">
+    订单 #{{ route.query.orderId }}
+    <button @click="switchRole(role)">查看全部</button>
+  </div>
+  <div v-if="loading" class="empty">加载中…</div>
+  <div v-else-if="error" class="empty">{{ error }} <button @click="load">重试</button></div>
+  <div v-else-if="!entries.length" class="empty">暂无售后申请</div>
   <template v-else>
-    <div v-if="!loading && !mine.length" class="empty">还没有提交过售后申请</div>
-    <div v-for="a in mine" :key="a.id" class="card">
-      <div style="display:flex;justify-content:space-between">
-        <span style="font-size:13px;color:#8d949f">订单 #{{ a.orderId }} · {{ a.type === 0 ? '退款' : '投诉' }}</span>
-        <span class="tag">{{ statusText[a.status] }}</span>
-      </div>
-      <div style="font-size:13px;margin-top:6px">{{ a.reason }}</div>
-      <div v-if="a.remark" style="font-size:12px;color:#8d949f;margin-top:4px">客服说明：{{ a.remark }}</div>
-    </div>
+    <article v-for="a in entries" :key="a.id" class="card">
+      <header>
+        <strong>订单 #{{ a.orderId }} · {{ a.typeName }}</strong>
+        <span class="tag" :class="{ warn: [0, 2].includes(a.status), trace: a.status === 1 }">{{ a.statusName }}</span>
+      </header>
+      <p>{{ a.reason }}</p>
+      <div class="meta">工单 #{{ a.id }} · ¥{{ a.amount }} · {{ a.imageCount }} 张凭证</div>
+      <div class="meta" v-if="a.remark">客服说明　{{ a.remark }}</div>
+      <div v-if="a.returnTrackingNo" class="tracking">退货单号　<strong>{{ a.returnTrackingNo }}</strong></div>
+      <router-link class="btn sm ghost detail" :to="{ path: '/aftersale/' + a.id, query: { role } }">详情信息 ›</router-link>
+      <CaseActions :ticket="a" :role="role" @updated="load" />
+    </article>
   </template>
 </template>
+
+<style scoped>
+article { overflow-wrap:anywhere; }
+header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+p { margin:10px 0 6px; white-space:pre-wrap; }
+.meta { color:#68707d; font-size:12px; margin-top:5px; }
+.tracking { margin-top:10px; }
+.detail { margin-top:12px; color:#bd4217; background:#fff4ec; border:none; }
+</style>

@@ -30,6 +30,19 @@ public class RefundRequest {
     @Column(name = "evidence_url", length = 255)
     private String evidenceUrl;
 
+    /** 历史工单没有上传凭证和退货记录，允许这些列为空。 */
+    @Column(name = "image_count")
+    private Integer imageCount;
+
+    @Column(name = "return_tracking_no", length = 64)
+    private String returnTrackingNo;
+
+    @Column(name = "returned_at")
+    private LocalDateTime returnedAt;
+
+    @Column(name = "received_at")
+    private LocalDateTime receivedAt;
+
     @Column(precision = 10, scale = 2)
     private BigDecimal amount;
 
@@ -60,6 +73,14 @@ public class RefundRequest {
     public void setReason(String reason) { this.reason = reason; }
     public String getEvidenceUrl() { return evidenceUrl; }
     public void setEvidenceUrl(String evidenceUrl) { this.evidenceUrl = evidenceUrl; }
+    public int getImageCount() { return imageCount == null ? 0 : imageCount; }
+    public void setImageCount(int count) { this.imageCount = count; }
+    public String getReturnTrackingNo() { return returnTrackingNo; }
+    public void setReturnTrackingNo(String no) { this.returnTrackingNo = no; }
+    public LocalDateTime getReturnedAt() { return returnedAt; }
+    public void setReturnedAt(LocalDateTime at) { this.returnedAt = at; }
+    public LocalDateTime getReceivedAt() { return receivedAt; }
+    public void setReceivedAt(LocalDateTime at) { this.receivedAt = at; }
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
     public Integer getStatus() { return status; }

@@ -29,24 +29,31 @@ public class ChatController {
         return ApiResult.ok(Map.of("service", "chat-service", "status", "UP", "port", 8087));
     }
 
+    @GetMapping("/aftersale/{id}/messages")
+    public ApiResult<List<Map<String, Object>>> evidence(@PathVariable Long id,
+            @RequestHeader("Authorization") String authorization) {
+        UserContext.requireStaff();
+        return ApiResult.ok(service.evidence(id, authorization));
+    }
+
     @PostMapping("/sessions")
     public ApiResult<Map<String, Object>> open(@RequestBody @jakarta.validation.Valid OpenReq req) {
-        return ApiResult.ok(service.open(UserContext.userId(), req.otherUserId(), req.productId(), req.orderId()));
+        return ApiResult.ok(service.open(UserContext.requireUserId(), req.otherUserId(), req.productId(), req.orderId()));
     }
 
     @GetMapping("/sessions")
     public ApiResult<List<Map<String, Object>>> list() {
-        return ApiResult.ok(service.list(UserContext.userId()));
+        return ApiResult.ok(service.list(UserContext.requireUserId()));
     }
 
     @GetMapping("/sessions/{id}/messages")
     public ApiResult<List<Map<String, Object>>> messages(@PathVariable Long id) {
-        return ApiResult.ok(service.messages(UserContext.userId(), id));
+        return ApiResult.ok(service.messages(UserContext.requireUserId(), id));
     }
 
     @PostMapping("/sessions/{id}/messages")
     public ApiResult<Map<String, Object>> send(@PathVariable Long id,
                                                @RequestBody @jakarta.validation.Valid SendReq req) {
-        return ApiResult.ok(service.send(UserContext.userId(), id, req.content()));
+        return ApiResult.ok(service.send(UserContext.requireUserId(), id, req.content()));
     }
 }

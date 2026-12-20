@@ -82,7 +82,7 @@ class OrderServiceTest {
     @DisplayName("发货：非卖家发货被拒绝（403）")
     void ship_notSeller() {
         UserContext.set(3L, 0);
-        when(orders.findById(1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 1)));
+        when(orders.findForUpdateById(1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 1)));
 
         assertThatThrownBy(() -> service.ship(1L, new Dtos.ShipReq("顺丰速运", "SF1")))
                 .isInstanceOf(BizException.class)
@@ -94,7 +94,7 @@ class OrderServiceTest {
     @DisplayName("发货：待发货订单可由卖家发货，状态推进为待收货")
     void ship_ok() {
         UserContext.set(2L, 1);
-        when(orders.findById(1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 1)));
+        when(orders.findForUpdateById(1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 1)));
         when(orders.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
         when(logistics.findFirstByOrderIdOrderByIdDesc(1L)).thenReturn(Optional.empty());
         when(items.findByOrderId(1L)).thenReturn(java.util.List.of());
@@ -109,7 +109,7 @@ class OrderServiceTest {
     @DisplayName("确认收货：只有待收货订单可以确认（400）")
     void confirm_wrongStatus() {
         UserContext.set(1L, 0);
-        when(orders.findByIdAndBuyerId(1L, 1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 1)));
+        when(orders.findByIdAndBuyerIdForUpdate(1L, 1L)).thenReturn(Optional.of(order(1L, 1L, 2L, 1)));
 
         assertThatThrownBy(() -> service.confirm(1L))
                 .isInstanceOf(BizException.class)

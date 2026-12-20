@@ -3,7 +3,6 @@ package com.snow.trade.gateway;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.snow.trade.common.ApiResult;
 import com.snow.trade.common.JwtUtil;
-import io.jsonwebtoken.Claims;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -22,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * 统一鉴权：校验 token 后把用户身份写入请求头，下游服务不再解析 token。
+ * 网关先校验 token，转发时保留原始令牌供下游服务复核。
  */
 @Component
 public class JwtGlobalFilter implements GlobalFilter, Ordered {
@@ -54,6 +53,10 @@ public class JwtGlobalFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
+        if (path.contains("/internal/")) {
+            exchange.getResponse().setStatusCode(HttpStatus.NOT_FOUND);
+            return exchange.getResponse().setComplete();
+        }
         ServerHttpRequest.Builder builder = exchange.getRequest().mutate()
                 .headers(headers -> {
                     headers.remove("X-User-Id");
@@ -63,9 +66,7 @@ public class JwtGlobalFilter implements GlobalFilter, Ordered {
         String auth = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
         if (auth != null && auth.startsWith("Bearer ")) {
             try {
-                Claims claims = jwtUtil.parse(auth.substring(7));
-                builder.header("X-User-Id", claims.getSubject());
-                builder.header("X-User-Role", String.valueOf(claims.get("role")));
+                Long.parseLong(jwtUtil.parse(auth.substring(7)).getSubject());
                 return chain.filter(exchange.mutate().request(builder.build()).build());
             } catch (Exception e) {
                 log.debug("token 校验失败: {}", e.getMessage());

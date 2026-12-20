@@ -111,7 +111,6 @@ export async function del(path) {
   return handle(await fetchWithTimeout(getApiBase() + path, { method: 'DELETE', headers: headers(false) }))
 }
 
-/** 上传图片或视频，返回可直接访问的地址 */
 /**
  * 上传前把图片压到最长边 1600px、JPEG 0.82。
  * 手机相册动辄 3~8MB，压缩后一般 150~400KB，热点上传也快。
@@ -146,6 +145,30 @@ export async function compressImage(file, maxSide = 1600, quality = 0.82) {
   }
 }
 
+export async function submitEvidence(orderId, type, reason, images) {
+  const data = new FormData()
+  data.append('orderId', orderId)
+  data.append('type', type)
+  data.append('reason', reason)
+  for (const file of images) data.append('images', file)
+  return handle(await fetchWithTimeout(getApiBase() + '/api/aftersale', {
+    method: 'POST', headers: headers(false), body: data
+  }, 90000))
+}
+
+// 凭证需要登录。用本地对象地址预览，令牌不出现在图片 URL 中。
+export async function evidenceBlob(id, position) {
+  const resp = await fetchWithTimeout(getApiBase() + '/api/aftersale/' + id + '/images/' + position, {
+    headers: headers(false), cache: 'no-store'
+  }, 30000)
+  if (!resp.ok || !/^image\/(png|jpeg)/i.test(resp.headers.get('Content-Type') || '')) {
+    await handle(resp)
+    throw new Error('无法读取图片')
+  }
+  return resp.blob()
+}
+
+/** 上传商品图片或视频，返回可直接访问的地址。 */
 export async function upload(file) {
   const fd = new FormData()
   fd.append('file', file)
